@@ -48,6 +48,8 @@ func Describe(eventType string, p Payload, viewerInternal, viewerIsReporter bool
 		return quote(who + " membalas di tiket PT Anda")
 	case InternalNote:
 		return quote(who + " menulis catatan internal")
+	case Mention:
+		return quote(who + " menyebut Anda di catatan internal")
 	case StatusChanged:
 		label := internalStatus[p.Status]
 		if !viewerInternal {
@@ -72,6 +74,7 @@ func EventOptions(internal, clientAdmin bool) []EventOption {
 		return []EventOption{
 			{TicketCreated, "Tiket baru", "Tiket baru di produk yang bisa Anda lihat"},
 			{Assigned, "Di-assign ke saya", "Tiket diserahkan kepada Anda"},
+			{Mention, "Di-mention", "Seseorang menulis @nama Anda di catatan internal"},
 			{Reply, "Balasan baru", "Balasan publik di tiket yang Anda tangani atau ikuti"},
 			{InternalNote, "Catatan internal", "Catatan internal di tiket yang Anda tangani atau ikuti"},
 			{StatusChanged, "Status berubah", "Perubahan status tiket yang Anda tangani atau ikuti"},

@@ -25,6 +25,7 @@ const (
 	InternalNote  = "internal_note"
 	StatusChanged = "status_changed"
 	Assigned      = "assigned"
+	Mention       = "mention"
 	OrgActivity   = "org_activity" // Admin Klien: balasan di tiket PT-nya yang tidak ia ikuti (PRD: opsional)
 )
 
@@ -43,6 +44,8 @@ type Event struct {
 	NewStatus string
 	// AssigneeID: penerima kejadian Assigned.
 	AssigneeID string
+	// Mentions: user yang di-mention di catatan internal (sudah divalidasi modul tiket).
+	Mentions []string
 }
 
 // Payload disimpan di notifications.payload; teks untuk penerima dibuat saat dibaca (Describe).
@@ -125,6 +128,9 @@ func Emit(ctx context.Context, tx pgx.Tx, e Event) error {
 		}
 	case InternalNote:
 		internalOnly = true
+		for i := range e.Mentions {
+			add(&e.Mentions[i], Mention)
+		}
 		add(assigneeID, InternalNote)
 		if err := addQuery(InternalNote, watchers, e.TicketID); err != nil {
 			return err

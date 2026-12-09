@@ -166,7 +166,7 @@ func TestIsolasiDanNomorTiket(t *testing.T) {
 	if _, err := st.Get(ctx, s.adminB, "TA-0001"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("admin B membuka tiket PT A: %v", err)
 	}
-	if err := st.AddMessage(ctx, s.adminB, "TA-0001", "halo", false); !errors.Is(err, ErrNotFound) {
+	if err := st.AddMessage(ctx, s.adminB, "TA-0001", MessageInput{Body: "halo", Internal: false}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("admin B membalas tiket PT A: %v", err)
 	}
 	if _, err := st.Get(ctx, s.memberA, "TA-0002"); !errors.Is(err, ErrNotFound) {
@@ -192,10 +192,10 @@ func TestAlurPercakapanDanStatus(t *testing.T) {
 	}
 
 	// Developer menulis catatan internal dan balasan publik, lalu meminta info.
-	if err := st.AddMessage(ctx, s.dev, no, "Cek log printer dulu", true); err != nil {
+	if err := st.AddMessage(ctx, s.dev, no, MessageInput{Body: "Cek log printer dulu", Internal: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddMessage(ctx, s.memberA, no, "rahasia", true); !errors.Is(err, ErrForbidden) {
+	if err := st.AddMessage(ctx, s.memberA, no, MessageInput{Body: "rahasia", Internal: true}); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("klien tidak boleh menulis catatan internal: %v", err)
 	}
 	if err := st.ChangeStatus(ctx, s.dev, no, StatusInput{Status: "need_info", Note: "Printer merek apa?"}); err != nil {
@@ -213,10 +213,10 @@ func TestAlurPercakapanDanStatus(t *testing.T) {
 	}
 
 	// Pemantau tidak bisa membalas; jawaban anggota mengembalikan giliran ke tim.
-	if err := st.AddMessage(ctx, s.viewerA, no, "ikut", false); !errors.Is(err, ErrForbidden) {
+	if err := st.AddMessage(ctx, s.viewerA, no, MessageInput{Body: "ikut", Internal: false}); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("pemantau membalas: %v", err)
 	}
-	if err := st.AddMessage(ctx, s.memberA, no, "Epson TM-T82", false); err != nil {
+	if err := st.AddMessage(ctx, s.memberA, no, MessageInput{Body: "Epson TM-T82", Internal: false}); err != nil {
 		t.Fatal(err)
 	}
 	if d, _ = st.Get(ctx, s.memberA, no); d.Status != "triage" || d.WaitingSince != nil {

@@ -139,15 +139,12 @@ func (h *Handler) get(c *fiber.Ctx) error {
 }
 
 func (h *Handler) addMessage(c *fiber.Ctx) error {
-	var in struct {
-		Body     string `json:"body"`
-		Internal bool   `json:"internal"`
-	}
+	var in MessageInput
 	files, err := readInput(c, &in)
 	if err != nil {
 		return err
 	}
-	if err := h.Store.AddMessage(c.UserContext(), h.actor(c), c.Params("no"), in.Body, in.Internal, files...); err != nil {
+	if err := h.Store.AddMessage(c.UserContext(), h.actor(c), c.Params("no"), in, files...); err != nil {
 		return h.fail(c, err)
 	}
 	return c.SendStatus(fiber.StatusCreated)

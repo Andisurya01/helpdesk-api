@@ -24,7 +24,7 @@ type Store interface {
 	Counts(ctx context.Context, a Actor) (*Counts, error)
 	Create(ctx context.Context, a Actor, in CreateInput, files ...NewFile) (string, error)
 	Get(ctx context.Context, a Actor, ticketNo string) (*Detail, error)
-	AddMessage(ctx context.Context, a Actor, ticketNo, body string, internal bool, files ...NewFile) error
+	AddMessage(ctx context.Context, a Actor, ticketNo string, in MessageInput, files ...NewFile) error
 	ChangeStatus(ctx context.Context, a Actor, ticketNo string, in StatusInput) error
 	SetPriority(ctx context.Context, a Actor, ticketNo, priority string) error
 	Assign(ctx context.Context, a Actor, ticketNo string, assigneeID *string) error
@@ -446,6 +446,11 @@ func (s PgStore) Get(ctx context.Context, a Actor, ticketNo string) (*Detail, er
 		}
 	}
 
+	if a.Internal {
+		if err := loadMentions(ctx, s.DB, id, d.Messages); err != nil {
+			return nil, err
+		}
+	}
 	rows, err = s.DB.Query(ctx, `
 		SELECT e.event_type, e.old_value, e.new_value, e.created_at, e.actor_id, u.name, u.user_type
 		FROM ticket_events e LEFT JOIN users u ON u.id = e.actor_id
@@ -487,7 +492,8 @@ func lockTicket(ctx context.Context, tx pgx.Tx, a Actor, ticketNo string) (locke
 	return l, err
 }
 
-func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo, body string, internal bool, files ...NewFile) error {
+func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo string, in MessageInput, files ...NewFile) error {
+	body, internal := in.Body, in.Internal
 	prepared, err := prepareFiles(files, s.maxBytes())
 	if err != nil {
 		return err
@@ -527,7 +533,11 @@ func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo, body string,
 			if _, err = tx.Exec(ctx, `UPDATE tickets SET updated_at = now() WHERE id = $1`, id); err != nil {
 				return err
 			}
-			return notify.Emit(ctx, tx, notify.Event{Type: notify.InternalNote, TicketID: id, ActorID: a.UserID, Excerpt: body})
+			mentioned, err := saveMentions(ctx, tx, t.ClientProductID, msgID, a.UserID, body, in.Mentions)
+			if err != nil {
+				return err
+			}
+			return notify.Emit(ctx, tx, notify.Event{Type: notify.InternalNote, TicketID: id, ActorID: a.UserID, Excerpt: body, Mentions: mentioned})
 		}
 		if err := notify.Emit(ctx, tx, notify.Event{Type: notify.Reply, TicketID: id, ActorID: a.UserID, Excerpt: body}); err != nil {
 			return err

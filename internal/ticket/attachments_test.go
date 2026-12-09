@@ -67,15 +67,15 @@ func TestLampiranTiket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddMessage(ctx, s.dev, no, "Log server", true, NewFile{Name: "server.log", Data: []byte("ERROR printer\n")}); err != nil {
+	if err := st.AddMessage(ctx, s.dev, no, MessageInput{Body: "Log server", Internal: true}, NewFile{Name: "server.log", Data: []byte("ERROR printer\n")}); err != nil {
 		t.Fatal(err)
 	}
 	// Balasan hanya lampiran (tanpa teks) boleh.
-	if err := st.AddMessage(ctx, s.memberA, no, "  ", false, NewFile{Name: "lagi.png", Data: pngBytes(t, 2, 2)}); err != nil {
+	if err := st.AddMessage(ctx, s.memberA, no, MessageInput{Body: "  ", Internal: false}, NewFile{Name: "lagi.png", Data: pngBytes(t, 2, 2)}); err != nil {
 		t.Fatal(err)
 	}
 	// File tidak valid membatalkan seluruh balasan.
-	if err := st.AddMessage(ctx, s.memberA, no, "ini virus", false, NewFile{Name: "a.exe", Data: []byte("MZ")}); err == nil {
+	if err := st.AddMessage(ctx, s.memberA, no, MessageInput{Body: "ini virus", Internal: false}, NewFile{Name: "a.exe", Data: []byte("MZ")}); err == nil {
 		t.Fatal("file .exe harus ditolak")
 	}
 

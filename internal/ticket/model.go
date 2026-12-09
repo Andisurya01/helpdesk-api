@@ -173,6 +173,8 @@ type Message struct {
 	Author      *Person      `json:"author"`
 	CreatedAt   time.Time    `json:"createdAt"`
 	Attachments []Attachment `json:"attachments"`
+	// Mentions: hanya diisi untuk catatan internal.
+	Mentions []MentionRef `json:"mentions,omitempty"`
 }
 
 type Event struct {

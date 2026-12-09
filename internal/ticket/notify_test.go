@@ -71,7 +71,7 @@ func TestNotifikasiTiket(t *testing.T) {
 	wantNotes(t, tx, "developer di-assign", s.dev.UserID, notify.TicketCreated, notify.Assigned)
 
 	// Balasan publik: pelapor dan assignee; Admin Klien hanya bila mengaktifkan "Aktivitas PT" (bawaan mati).
-	if err := st.AddMessage(ctx, s.superAdmin, no, "Mohon kirim foto printernya", false); err != nil {
+	if err := st.AddMessage(ctx, s.superAdmin, no, MessageInput{Body: "Mohon kirim foto printernya", Internal: false}); err != nil {
 		t.Fatal(err)
 	}
 	wantNotes(t, tx, "pelapor setelah balasan", s.memberA.UserID, notify.TicketCreated, notify.Reply)
@@ -89,7 +89,7 @@ func TestNotifikasiTiket(t *testing.T) {
 	if err := ns.SetPreferences(ctx, member, []notify.PreferenceInput{{Type: notify.Assigned, Channels: notify.Channels{InApp: true}}}); err == nil {
 		t.Fatal("klien tidak boleh mengatur jenis notifikasi internal")
 	}
-	if err := st.AddMessage(ctx, s.dev, no, "Sudah kami cek, ini dari driver printer", false); err != nil {
+	if err := st.AddMessage(ctx, s.dev, no, MessageInput{Body: "Sudah kami cek, ini dari driver printer", Internal: false}); err != nil {
 		t.Fatal(err)
 	}
 	wantNotes(t, tx, "Admin Klien setelah mengaktifkan Aktivitas PT", s.adminA.UserID, notify.OrgActivity)
@@ -100,7 +100,7 @@ func TestNotifikasiTiket(t *testing.T) {
 	}
 
 	// Catatan internal tidak pernah sampai ke klien (pelapor juga pengikut tiket).
-	if err := st.AddMessage(ctx, s.superAdmin, no, "Kemungkinan driver lama", true); err != nil {
+	if err := st.AddMessage(ctx, s.superAdmin, no, MessageInput{Body: "Kemungkinan driver lama", Internal: true}); err != nil {
 		t.Fatal(err)
 	}
 	wantNotes(t, tx, "pelapor setelah catatan internal", s.memberA.UserID, notify.TicketCreated, notify.Reply, notify.Reply)

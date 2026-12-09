@@ -28,7 +28,7 @@ func (s *stubStore) Get(context.Context, Actor, string) (*Detail, error) { retur
 func (s *stubStore) ChangeStatus(context.Context, Actor, string, StatusInput) error {
 	return s.err
 }
-func (s *stubStore) AddMessage(context.Context, Actor, string, string, bool, ...NewFile) error {
+func (s *stubStore) AddMessage(context.Context, Actor, string, MessageInput, ...NewFile) error {
 	return s.err
 }
 
