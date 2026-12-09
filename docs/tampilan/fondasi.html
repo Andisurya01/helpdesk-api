@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fondasi Tampilan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fondasi.css">
+</head>
+<body data-density="compact">
+<div class="shell" id="shell" data-collapsed="false" data-open="false">
+  <div class="overlay" id="overlay"></div>
+
+  <aside class="sidebar" aria-label="Navigasi utama">
+    <div class="brand"><div class="logo-slot">logo</div><span class="hide-collapsed" style="font-weight:500">Helpdesk</span></div>
+    <div class="org" title="Panel internal"><div class="logo-slot"><i data-lucide="shield"></i></div><div class="hide-collapsed" style="min-width:0"><div style="font-weight:500">Panel internal</div><div class="xs t3">Super Admin</div></div></div>
+
+    <div class="nav-label hide-collapsed">Kerja</div>
+    <a class="nav-item" aria-current="page" title="Inbox"><i data-lucide="inbox"></i><span class="hide-collapsed">Inbox</span><span class="count hide-collapsed">12</span></a>
+    <a class="nav-item" title="Kanban"><i data-lucide="square-kanban"></i><span class="hide-collapsed">Kanban</span></a>
+    <a class="nav-item" title="Dashboard"><i data-lucide="chart-no-axes-column"></i><span class="hide-collapsed">Dashboard</span></a>
+    <a class="nav-item" title="Issue induk"><i data-lucide="layers"></i><span class="hide-collapsed">Issue induk</span></a>
+    <a class="nav-item" title="Rilis"><i data-lucide="rocket"></i><span class="hide-collapsed">Rilis</span></a>
+    <div class="nav-label hide-collapsed">Data</div>
+    <a class="nav-item" title="Klien"><i data-lucide="building-2"></i><span class="hide-collapsed">Klien</span></a>
+    <a class="nav-item" title="Produk"><i data-lucide="package"></i><span class="hide-collapsed">Produk</span></a>
+    <a class="nav-item" title="Pengumuman"><i data-lucide="megaphone"></i><span class="hide-collapsed">Pengumuman</span></a>
+    <a class="nav-item" title="Laporan"><i data-lucide="file-text"></i><span class="hide-collapsed">Laporan</span></a>
+    <div class="spacer"></div>
+    <a class="nav-item" title="Pengaturan"><i data-lucide="settings"></i><span class="hide-collapsed">Pengaturan</span></a>
+    <a class="nav-item" id="collapseBtn" title="Ciutkan sidebar"><i data-lucide="panel-left-close"></i><span class="hide-collapsed">Ciutkan</span></a>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-icon btn-sm" id="menuBtn" aria-label="Buka atau ciutkan menu"><i data-lucide="panel-left"></i></button>
+      <nav class="crumb"><span class="hide-sm">Dokumentasi</span><span class="hide-sm">/</span><b>Fondasi tampilan</b></nav>
+      <div class="search"><i data-lucide="search"></i><span class="hide-sm">Cari tiket, PT, produk</span><span class="kbd hide-sm">Ctrl K</span></div>
+      <button class="btn btn-ghost btn-icon btn-sm" id="densityBtn" aria-label="Ganti kepadatan" title="Ganti kepadatan"><i data-lucide="rows-3"></i></button>
+      <button class="btn btn-ghost btn-icon btn-sm" id="themeBtn" aria-label="Ganti tema" title="Ganti tema"><i data-lucide="moon"></i></button>
+      <button class="btn btn-ghost btn-icon btn-sm" aria-label="Notifikasi"><i data-lucide="bell"></i></button>
+      <div class="avatar">AS</div>
+    </header>
+
+    <main class="content">
+      <div class="sec">
+        <div class="sec-h"><h1>Fondasi tampilan</h1><span class="badge badge-subtle">Monokrom · draf 1</span></div>
+        <p class="t2" style="max-width:720px">Token, komponen, dan contoh layar. Coba tombol tema dan kepadatan di kanan atas, ciutkan sidebar, lalu perkecil jendela untuk melihat versi HP.</p>
+      </div>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Kedalaman</h2><span class="xs t3">Halaman → sidebar → permukaan → melayang → modal, plus cekung</span></div>
+        <div class="depth">
+          <div style="inset:0 auto 0 0;width:28%;background:var(--bg-sidebar);border-right:1px solid var(--border)">1 · Sidebar</div>
+          <div style="left:calc(28% + 16px);top:16px;right:16px;bottom:16px;padding:0">
+            <div style="position:absolute;left:0;top:0;font-size:var(--fs-xs);color:var(--text-2)">0 · Halaman</div>
+            <div class="card" style="position:absolute;left:0;right:30%;top:24px;bottom:0;padding:10px"><span class="xs t2">2 · Permukaan (kartu)</span>
+              <div style="margin-top:10px;padding:8px 10px;background:var(--bg-sunken);border:1px dashed var(--border-strong);border-radius:var(--radius-md)" class="xs t2">−1 · Cekung (catatan internal)</div>
+            </div>
+            <div class="raised xs t2" style="position:absolute;right:12%;top:56px;width:34%;padding:10px">3 · Melayang (dropdown)</div>
+            <div class="xs t2" style="position:absolute;right:0;bottom:12px;width:30%;padding:10px;background:var(--bg-raised);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)">4 · Modal</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Skala abu-abu</h2></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(64px,1fr))" id="grays"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Tipografi</h2><span class="xs t3">Plus Jakarta Sans 400/500 · Geist Mono</span></div>
+        <div class="card card-b" style="display:flex;flex-direction:column;gap:10px">
+          <div class="row" style="gap:16px"><span class="xs t3 mono" style="width:56px">xl 20</span><h1>Tiket aktif per produk</h1></div>
+          <div class="row" style="gap:16px"><span class="xs t3 mono" style="width:56px">lg 16</span><h2>Tombol simpan error di menu transaksi</h2></div>
+          <div class="row" style="gap:16px"><span class="xs t3 mono" style="width:56px">md 14</span><span style="font-size:var(--fs-md);line-height:22px">Sudah kami perbaiki dan pasang di staging. Mohon dicek kembali.</span></div>
+          <div class="row" style="gap:16px"><span class="xs t3 mono" style="width:56px">sm 13</span><span>Isi tabel dan panel internal memakai ukuran ini.</span></div>
+          <div class="row" style="gap:16px"><span class="xs t3 mono" style="width:56px">xs 12</span><span class="xs t2">PT Andalan Abadi · Aplikasi Kasir · 2 jam lalu</span></div>
+          <div class="row" style="gap:16px"><span class="xs t3 mono" style="width:56px">mono</span><span class="mono">PTA-0012 · v1.4.0 · 13:40</span></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Tombol</h2><span class="xs t3">Sudut 6px · tinggi 32 / 28</span></div>
+        <div class="card card-b" style="display:flex;flex-direction:column;gap:12px">
+          <div class="row"><button class="btn btn-primary"><i data-lucide="plus"></i>Laporkan masalah</button><button class="btn btn-secondary">Sekunder</button><button class="btn btn-ghost">Ghost</button><button class="btn btn-secondary"><i data-lucide="trash-2"></i>Hapus</button><button class="btn btn-secondary btn-icon" aria-label="Lainnya"><i data-lucide="ellipsis"></i></button><button class="btn btn-primary" disabled>Nonaktif</button></div>
+          <div class="row"><button class="btn btn-primary btn-sm">Kecil</button><button class="btn btn-secondary btn-sm"><i data-lucide="filter"></i>Filter</button><button class="btn btn-ghost btn-sm">Ghost kecil <span class="kbd">R</span></button></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Form</h2></div>
+        <div class="card card-b grid g2">
+          <div class="field"><label for="f1">Judul</label><input class="input" id="f1" placeholder="Tombol simpan error di menu transaksi"><span class="help">Tulis singkat apa yang terjadi.</span></div>
+          <div class="field"><label for="f2">Produk</label><select class="select" id="f2"><option>Aplikasi Kasir</option><option>Website Profil</option></select></div>
+          <div class="field"><label for="f3">Halaman atau menu</label><input class="input is-error" id="f3" value="htp:/kasir"><span class="err">Alamat halaman belum lengkap.</span></div>
+          <div class="field"><label for="f4">Tipe</label><select class="select" id="f4"><option>Bug</option><option>Revisi</option><option>Fitur baru</option><option>Pertanyaan</option></select></div>
+          <div class="field" style="grid-column:1/-1"><label for="f5">Langkah sampai error muncul</label><textarea class="textarea" id="f5" placeholder="1. Buka menu transaksi&#10;2. Klik simpan"></textarea></div>
+          <div class="row" style="gap:20px"><label class="check"><input type="checkbox" checked>Terjadi di production</label><label class="check switch"><input type="checkbox" checked>Kirim notifikasi email</label></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Status dan prioritas tanpa warna</h2></div>
+        <div class="card card-b" style="display:flex;flex-direction:column;gap:12px">
+          <div class="row"><span class="badge badge-solid"><i data-lucide="circle-dot"></i>Menunggu persetujuan Anda</span><span class="badge badge-solid"><i data-lucide="circle-dot"></i>Silakan dicek</span><span class="badge badge-outline"><i data-lucide="circle-dashed"></i>Sedang dikerjakan</span><span class="badge badge-subtle"><i data-lucide="circle"></i>Diterima</span><span class="badge badge-subtle"><i data-lucide="check"></i>Selesai</span><span class="badge badge-muted"><i data-lucide="x"></i>Dibatalkan</span></div>
+          <div class="row" style="gap:16px"><span class="row" style="gap:6px"><span class="prio" data-level="1"><i></i><i></i><i></i></span>Rendah</span><span class="row" style="gap:6px"><span class="prio" data-level="2"><i></i><i></i><i></i></span>Sedang</span><span class="row" style="gap:6px"><span class="prio" data-level="3"><i></i><i></i><i></i></span>Tinggi</span><span class="badge badge-solid"><i data-lucide="triangle-alert"></i>Darurat</span><span class="badge badge-subtle">Bug</span><span class="badge badge-subtle">Revisi</span><span class="badge badge-outline mono">v1.4.0</span></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Contoh layar: inbox internal</h2><span class="xs t3">List + detail; di HP jadi kartu</span></div>
+        <div class="grid g4">
+          <div class="card metric"><div class="xs t2">Belum di-assign</div><div class="v">2</div></div>
+          <div class="card metric"><div class="xs t2">Hampir lewat SLA</div><div class="v">1</div></div>
+          <div class="card metric"><div class="xs t2">Menunggu klien</div><div class="v">5</div></div>
+          <div class="card metric"><div class="xs t2">Selesai minggu ini</div><div class="v">18</div></div>
+        </div>
+        <div class="row"><button class="btn btn-secondary btn-sm"><i data-lucide="user"></i>Milik saya</button><button class="btn btn-ghost btn-sm">Semua PT <i data-lucide="chevron-down"></i></button><button class="btn btn-ghost btn-sm">Status <i data-lucide="chevron-down"></i></button><button class="btn btn-ghost btn-sm">Prioritas <i data-lucide="chevron-down"></i></button></div>
+        <div class="split">
+          <div class="card" style="overflow:hidden">
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th>Tiket</th><th>Judul</th><th>Prioritas</th><th>SLA</th></tr></thead>
+              <tbody>
+                <tr class="urgent"><td class="mono t2">PTB-0031</td><td>Server login down</td><td><span class="badge badge-solid"><i data-lucide="triangle-alert"></i>Darurat</span></td><td class="mono">25m</td></tr>
+                <tr class="sel"><td class="mono t2">PTA-0012</td><td>Tombol simpan error</td><td><span class="prio" data-level="3"><i></i><i></i><i></i></span></td><td class="t3">jeda</td></tr>
+                <tr><td class="mono t2">PTC-0007</td><td>Laporan stok tidak muncul</td><td><span class="prio" data-level="2"><i></i><i></i><i></i></span></td><td class="mono">3j 10m</td></tr>
+                <tr><td class="mono t2">PTA-0011</td><td>Tambah kolom NPWP</td><td><span class="prio" data-level="1"><i></i><i></i><i></i></span></td><td class="t3">jeda</td></tr>
+              </tbody>
+            </table></div>
+            <div class="tcards">
+              <div style="padding:10px 12px;border-bottom:1px solid var(--border);box-shadow:inset 2px 0 0 var(--text)"><div class="row"><span class="mono xs t2">PTB-0031</span><span class="badge badge-solid" style="margin-left:auto"><i data-lucide="triangle-alert"></i>Darurat</span></div><div style="margin:2px 0">Server login down</div><div class="xs t3">PT Bina · HR · SLA 25m</div></div>
+              <div style="padding:10px 12px;border-bottom:1px solid var(--border)"><div class="row"><span class="mono xs t2">PTA-0012</span><span class="badge badge-outline" style="margin-left:auto">Siap UAT</span></div><div style="margin:2px 0">Tombol simpan error</div><div class="xs t3">PT Andalan · Kasir · menunggu klien</div></div>
+              <div style="padding:10px 12px"><div class="row"><span class="mono xs t2">PTC-0007</span><span class="badge badge-subtle" style="margin-left:auto">Dikerjakan</span></div><div style="margin:2px 0">Laporan stok tidak muncul</div><div class="xs t3">PT Cipta · Kasir · SLA 3j 10m</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h" style="flex-wrap:wrap"><span class="mono t2">PTA-0012</span><h2 style="flex:1;min-width:160px">Tombol simpan error</h2><span class="badge badge-outline">Siap UAT</span></div>
+            <div class="card-b" style="display:flex;flex-direction:column;gap:16px">
+              <div class="stepper"><div class="s done"><i data-lucide="circle-check"></i><span>Diterima</span></div><div class="ln done"></div><div class="s done"><i data-lucide="circle-check"></i><span>Dikerjakan</span></div><div class="ln done"></div><div class="s now"><i data-lucide="circle-dot"></i><span>Silakan dicek</span></div><div class="ln"></div><div class="s"><i data-lucide="circle"></i><span>Selesai</span></div></div>
+              <div class="msgs">
+                <div class="msg"><div class="avatar">BS</div><div class="bubble"><div class="meta"><b>Budi Santoso</b>· 10:02</div>Saat klik simpan di menu transaksi muncul error 500.<div class="row" style="margin-top:8px"><span class="chip"><i data-lucide="image"></i>error-simpan.png</span></div></div></div>
+                <div class="sys"><i data-lucide="user-check"></i>Diambil oleh Andi · 10:15</div>
+                <div class="msg"><div class="avatar">AS</div><div class="bubble internal"><div class="meta"><i data-lucide="lock"></i><b>Catatan internal</b>· Andi · 11:20</div>Akar masalah di validasi qty null. Cek juga PTC.</div></div>
+                <div class="msg"><div class="avatar support"><i data-lucide="headset"></i></div><div class="bubble"><div class="meta"><b>Tim Support</b>· 13:40</div>Sudah kami perbaiki di staging, mohon dicek.</div></div>
+              </div>
+              <div class="composer">
+                <div class="tabs"><button class="tab" aria-selected="true">Balas klien</button><button class="tab"><i data-lucide="lock"></i>Catatan internal</button></div>
+                <textarea class="textarea" placeholder="Tulis balasan, tempel gambar dengan Ctrl+V"></textarea>
+                <div class="foot"><button class="btn btn-ghost btn-icon btn-sm" aria-label="Lampiran"><i data-lucide="paperclip"></i></button><button class="btn btn-ghost btn-icon btn-sm" aria-label="Template"><i data-lucide="file-text"></i></button><span style="flex:1"></span><button class="btn btn-primary btn-sm">Kirim</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Lapisan dan keadaan</h2></div>
+        <div class="banner attn"><i data-lucide="circle-alert"></i><span style="flex:1">Perlu tindakan Anda: 1 tiket menunggu persetujuan, 1 tiket siap dicek</span><button class="btn btn-sm">Lihat</button></div>
+        <div class="grid g3">
+          <div class="raised menu">
+            <div class="mi"><i data-lucide="user-check"></i>Ambil tiket</div>
+            <div class="mi"><i data-lucide="tag"></i>Tambah label</div>
+            <div class="mi"><i data-lucide="git-merge"></i>Gabung ke tiket lain</div>
+            <hr>
+            <div class="mi"><i data-lucide="x"></i>Batalkan tiket</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="raised toast"><i data-lucide="circle-check"></i><span style="flex:1">Balasan terkirim</span><button class="btn btn-ghost btn-sm">Urungkan</button></div>
+            <div class="card card-b" style="display:flex;flex-direction:column;gap:8px"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:75%"></div></div>
+          </div>
+          <div class="card empty"><div class="ic"><i data-lucide="inbox"></i></div><h3>Belum ada tiket</h3><p class="xs t2">Laporkan masalah pertama untuk produk ini.</p><button class="btn btn-secondary btn-sm"><i data-lucide="plus"></i>Laporkan masalah</button></div>
+        </div>
+        <div class="modal-stage">
+          <div class="dialog" role="dialog" aria-labelledby="dlgT">
+            <div class="b"><h2 id="dlgT">Setujui estimasi revisi?</h2><p class="t2">PTA-0011 · Tambah kolom NPWP. Estimasi 4 jam, memotong kuota bulan ini (3 dari 5 terpakai).</p><div class="field"><label for="dn">Catatan (opsional)</label><input class="input" id="dn" placeholder="Mohon dikerjakan minggu ini"></div></div>
+            <div class="f"><button class="btn btn-secondary">Tolak</button><button class="btn btn-primary">Setujui</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Identitas di portal klien</h2><span class="xs t3">Logo pemilik + logo dan nama PT</span></div>
+        <div class="card card-b" style="max-width:260px;background:var(--bg-sidebar)">
+          <div class="brand" style="padding:0"><div class="logo-slot">logo</div><span style="font-weight:500">Helpdesk</span></div>
+          <div class="org" style="margin:0"><div class="logo-slot">PTA</div><div style="min-width:0"><div style="font-weight:500">PT Andalan Abadi</div><div class="xs t3">Admin Klien</div></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>
+(function(){
+  var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  var shell=document.getElementById('shell'),body=document.body;
+  var mqMobile=window.matchMedia('(max-width:767px)'),mqTablet=window.matchMedia('(max-width:1279px)');
+
+  var theme=store.get('fd-theme')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  var density=store.get('fd-density')||'compact';
+  var collapsed=store.get('fd-collapsed');
+  if(collapsed===null) collapsed=mqTablet.matches?'true':'false';
+
+  function apply(){
+    document.documentElement.setAttribute('data-theme',theme);
+    body.setAttribute('data-density',density);
+    shell.setAttribute('data-collapsed',collapsed);
+    var tb=document.getElementById('themeBtn');
+    tb.innerHTML='<i data-lucide="'+(theme==='dark'?'sun':'moon')+'"></i>';
+    var cb=document.getElementById('collapseBtn');
+    cb.innerHTML='<i data-lucide="'+(collapsed==='true'?'panel-left-open':'panel-left-close')+'"></i><span class="hide-collapsed">Ciutkan</span>';
+    if(window.lucide) lucide.createIcons();
+  }
+  function toggleCollapse(){collapsed=collapsed==='true'?'false':'true';store.set('fd-collapsed',collapsed);apply()}
+  document.getElementById('menuBtn').onclick=function(){
+    if(mqMobile.matches){shell.setAttribute('data-open',shell.getAttribute('data-open')==='true'?'false':'true')}
+    else toggleCollapse();
+  };
+  document.getElementById('collapseBtn').onclick=function(){mqMobile.matches?shell.setAttribute('data-open','false'):toggleCollapse()};
+  document.getElementById('overlay').onclick=function(){shell.setAttribute('data-open','false')};
+  document.getElementById('themeBtn').onclick=function(){theme=theme==='dark'?'light':'dark';store.set('fd-theme',theme);apply()};
+  document.getElementById('densityBtn').onclick=function(){density=density==='compact'?'comfortable':'compact';store.set('fd-density',density);apply()};
+
+  var g=document.getElementById('grays');
+  ['0','25','50','100','150','200','300','400','500','600','700','800','900','950'].forEach(function(s){
+    var d=document.createElement('div');
+    d.innerHTML='<div class="swatch" style="background:var(--gray-'+s+')"></div><div class="xs t3 mono" style="margin-top:4px">'+s+'</div>';
+    g.appendChild(d);
+  });
+  apply();
+})();
+</script>
+</body>
+</html>

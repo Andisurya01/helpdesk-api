@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipe Panel Internal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fondasi.css">
+<style>
+/* Khusus prototipe: router tampilan dan kontrol peran. Bukan bagian aplikasi. */
+.view{display:none}.view.on{display:flex;flex-direction:column;gap:24px}
+.view.on.inbox{display:grid}
+body[data-role="dev"] .only-sa{display:none!important}
+.proto{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:40;display:flex;align-items:center;gap:8px;padding:6px 8px}
+.modal{position:fixed;inset:0;z-index:50;background:var(--overlay);display:none;place-items:center;padding:16px}.modal.on{display:grid}
+.tabp{display:none}.tabp.on{display:flex}
+</style>
+</head>
+<body data-density="compact" data-role="sa">
+<div class="shell" id="shell" data-collapsed="false" data-open="false">
+  <div class="overlay" id="overlay"></div>
+  <aside class="sidebar" aria-label="Navigasi utama">
+    <div class="brand"><div class="logo-slot">logo</div><span class="hide-collapsed" style="font-weight:500">Helpdesk</span></div>
+    <div class="org"><div class="logo-slot"><i data-lucide="shield"></i></div><div class="hide-collapsed" style="min-width:0"><div style="font-weight:500">Panel internal</div><div class="xs t3" id="roleLabel">Super Admin</div></div></div>
+    <div class="nav-label hide-collapsed">Kerja</div>
+    <a class="nav-item" data-nav="inbox" title="Inbox"><i data-lucide="inbox"></i><span class="hide-collapsed">Inbox</span><span class="count hide-collapsed">4</span></a>
+    <a class="nav-item" data-nav="kanban" title="Kanban"><i data-lucide="square-kanban"></i><span class="hide-collapsed">Kanban</span></a>
+    <a class="nav-item" data-nav="dashboard" title="Dashboard"><i data-lucide="chart-no-axes-column"></i><span class="hide-collapsed">Dashboard</span></a>
+    <a class="nav-item" data-nav="issue" title="Issue induk"><i data-lucide="layers"></i><span class="hide-collapsed">Issue induk</span></a>
+    <a class="nav-item" data-nav="rilis" title="Rilis"><i data-lucide="rocket"></i><span class="hide-collapsed">Rilis</span></a>
+    <div class="nav-label hide-collapsed only-sa">Data</div>
+    <a class="nav-item only-sa" data-nav="klien" title="Klien"><i data-lucide="building-2"></i><span class="hide-collapsed">Klien</span></a>
+    <a class="nav-item only-sa" data-nav="produk" title="Produk"><i data-lucide="package"></i><span class="hide-collapsed">Produk</span></a>
+    <a class="nav-item only-sa" data-nav="pengumuman" title="Pengumuman"><i data-lucide="megaphone"></i><span class="hide-collapsed">Pengumuman</span></a>
+    <a class="nav-item only-sa" data-nav="laporan" title="Laporan"><i data-lucide="file-text"></i><span class="hide-collapsed">Laporan</span></a>
+    <div class="spacer"></div>
+    <a class="nav-item" data-nav="pengaturan" title="Pengaturan"><i data-lucide="settings"></i><span class="hide-collapsed">Pengaturan</span></a>
+    <a class="nav-item" id="collapseBtn" title="Ciutkan sidebar"><i data-lucide="panel-left-close"></i><span class="hide-collapsed">Ciutkan</span></a>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-icon btn-sm" id="menuBtn" aria-label="Buka atau ciutkan menu"><i data-lucide="panel-left"></i></button>
+      <nav class="crumb" id="crumb"></nav>
+      <div class="search"><i data-lucide="search"></i><span class="hide-sm">Cari tiket, PT, produk</span><span class="kbd hide-sm">Ctrl K</span></div>
+      <button class="btn btn-ghost btn-icon btn-sm" id="themeBtn" aria-label="Ganti tema"><i data-lucide="moon"></i></button>
+      <button class="btn btn-ghost btn-icon btn-sm" aria-label="Notifikasi"><i data-lucide="bell"></i></button>
+      <div class="avatar">AS</div>
+    </header>
+    <main class="content" id="content">
+
+<!-- ===== Inbox ===== -->
+<section class="view inbox" data-view="inbox" id="inbox">
+  <div class="ib-views">
+    <div class="nav-label" style="padding-top:0">Tampilan</div>
+    <a class="nav-item" aria-current="page"><i data-lucide="user"></i>Milik saya<span class="count">4</span></a>
+    <a class="nav-item"><i data-lucide="user-x"></i>Belum di-assign<span class="count">2</span></a>
+    <a class="nav-item"><i data-lucide="timer"></i>Hampir lewat SLA<span class="count">1</span></a>
+    <a class="nav-item"><i data-lucide="hourglass"></i>Menunggu klien<span class="count">5</span></a>
+    <a class="nav-item"><i data-lucide="triangle-alert"></i>Darurat<span class="count">1</span></a>
+    <a class="nav-item"><i data-lucide="list"></i>Semua aktif<span class="count">17</span></a>
+    <div class="nav-label">Tersimpan</div>
+    <a class="nav-item"><i data-lucide="bookmark"></i>Kasir · bug</a>
+    <a class="nav-item t3"><i data-lucide="plus"></i>Tampilan baru</a>
+  </div>
+  <div class="ib-list">
+    <div class="tools"><label class="check"><input type="checkbox"></label><span class="xs t2" style="flex:1">Milik saya · urut SLA</span><button class="btn btn-ghost btn-sm btn-icon" aria-label="Filter"><i data-lucide="list-filter"></i></button><button class="btn btn-ghost btn-sm btn-icon" aria-label="Urutan"><i data-lucide="arrow-down-up"></i></button></div>
+    <div class="views-chips row" style="padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:nowrap;overflow-x:auto"><span class="badge badge-solid">Milik saya 4</span><span class="badge badge-subtle">Belum di-assign 2</span><span class="badge badge-subtle">Hampir SLA 1</span><span class="badge badge-subtle">Menunggu klien 5</span></div>
+    <div id="tlist"></div>
+  </div>
+  <div class="ib-detail" id="ibDetail">
+    <button class="btn btn-ghost btn-sm back" id="backBtn" style="align-self:flex-start"><i data-lucide="arrow-left"></i>Kembali</button>
+    <div class="stack" style="gap:6px">
+      <div class="row"><span class="mono t2" id="dNo"></span><span class="xs t3" id="dOrg"></span><span style="flex:1"></span><button class="btn btn-secondary btn-sm"><i data-lucide="eye"></i>Lihat sebagai klien</button><button class="btn btn-secondary btn-sm btn-icon" aria-label="Lainnya"><i data-lucide="ellipsis"></i></button></div>
+      <h1 id="dTitle"></h1>
+    </div>
+    <div id="dBox"></div>
+    <div class="msgs">
+      <div class="msg"><div class="avatar">BS</div><div class="bubble"><div class="meta"><b>Budi Santoso</b>· PT Andalan · 10.02</div>Saat klik simpan di menu transaksi muncul error 500. Terjadi sejak pagi di semua kasir.<div class="row" style="margin-top:8px"><span class="chip"><i data-lucide="image"></i>error-simpan.png</span></div></div></div>
+      <div class="sys"><i data-lucide="user-check"></i>Andi mengambil tiket · 10.15</div>
+      <div class="msg"><div class="avatar">AS</div><div class="bubble"><div class="meta"><b>Andi</b>· 10.21 · <span class="t3">tampil ke klien sebagai Tim Support</span></div>Terima kasih, sudah kami temukan penyebabnya. Sedang kami perbaiki.</div></div>
+      <div class="msg"><div class="avatar">AS</div><div class="bubble internal"><div class="meta"><i data-lucide="lock"></i><b>Catatan internal</b>· Andi · 11.20</div>Akar masalah di validasi qty null. <b style="font-weight:500">@Rina</b> tolong cek PTC-0007, kemungkinan sama.</div></div>
+      <div class="sys"><i data-lucide="git-commit-horizontal"></i><span class="mono">a3f9c21</span> fix PTA-0012 validasi qty · helpdesk-kasir · 13.10</div>
+      <div class="msg"><div class="avatar">AS</div><div class="bubble"><div class="meta"><b>Andi</b>· 13.40</div>Sudah kami perbaiki dan pasang di staging. Mohon dicek apakah tombol simpan sudah normal.</div></div>
+      <div class="sys"><i data-lucide="circle-dot"></i>Status menjadi Siap UAT · pengingat ke klien dalam 2 hari</div>
+    </div>
+    <div class="composer">
+      <div class="tabs"><button class="tab" aria-selected="true">Balas klien <span class="kbd">R</span></button><button class="tab"><i data-lucide="lock"></i>Catatan internal <span class="kbd">N</span></button></div>
+      <textarea class="textarea" placeholder="Tulis balasan · / untuk template · @ untuk mention"></textarea>
+      <div class="foot"><button class="btn btn-ghost btn-icon btn-sm" aria-label="Lampiran"><i data-lucide="paperclip"></i></button><button class="btn btn-ghost btn-sm"><i data-lucide="file-text"></i>Template</button><span style="flex:1"></span><select class="select" style="width:auto;height:28px"><option>Kirim saja</option><option>Kirim + Siap UAT</option><option>Kirim + Butuh info</option><option>Kirim + Selesai</option></select><button class="btn btn-primary btn-sm">Kirim <span class="kbd" style="background:transparent;color:inherit;border-color:currentColor">Ctrl ↵</span></button></div>
+    </div>
+    <div class="props-inline card" style="padding:4px 0" id="propsInline"></div>
+  </div>
+  <div class="ib-props" id="propsSide"></div>
+</section>
+
+<!-- ===== Kanban ===== -->
+<section class="view" data-view="kanban">
+  <div class="page-h"><div class="ttl"><h1>Kanban</h1><p class="t2">Seret kartu untuk mengubah status. Kolom pudar = menunggu klien.</p></div><div class="actions row"><select class="select" style="width:auto"><option>Semua produk</option><option>Aplikasi Kasir</option><option>Aplikasi HR</option></select><div class="seg"><button aria-pressed="true">Milik saya</button><button>Semua</button></div></div></div>
+  <div class="kanban" id="kanban"></div>
+</section>
+
+<!-- ===== Dashboard ===== -->
+<section class="view" data-view="dashboard">
+  <div class="page-h"><div class="ttl"><h1>Dashboard</h1><p class="t2">Desember 2026 · semua PT</p></div><div class="actions row"><div class="seg"><button>7 hari</button><button aria-pressed="true">30 hari</button><button>Bulan ini</button></div><select class="select only-sa" style="width:auto"><option>Semua PT</option><option>PT Andalan Abadi</option></select></div></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <div class="card metric"><div class="xs t2">Tiket masuk</div><div class="v">42</div><div class="xs t3">+8 dari bulan lalu</div></div>
+    <div class="card metric"><div class="xs t2">Selesai</div><div class="v">37</div><div class="xs t3">88% dari masuk</div></div>
+    <div class="card metric"><div class="xs t2">Respons pertama</div><div class="v mono">1j 12m</div><div class="xs t3">rata-rata jam kerja</div></div>
+    <div class="card metric"><div class="xs t2">Penyelesaian</div><div class="v mono">1,8 hr</div><div class="xs t3">rata-rata hari kerja</div></div>
+    <div class="card metric"><div class="xs t2">Kepatuhan SLA</div><div class="v">94%</div><div class="xs t3">3 terlewat</div></div>
+    <div class="card metric"><div class="xs t2">Rating baik</div><div class="v">91%</div><div class="xs t3">dari 23 rating</div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><div class="card-h"><h3>Masuk vs selesai per minggu</h3><div class="legend" style="margin-left:auto"><span><i style="background:var(--text)"></i>Masuk</span><span><i style="background:var(--border-strong)"></i>Selesai</span></div></div>
+      <div class="card-b"><div class="bars"><div class="grp"><div class="b" style="height:55%"></div><div class="b alt" style="height:48%"></div></div><div class="grp"><div class="b" style="height:70%"></div><div class="b alt" style="height:62%"></div></div><div class="grp"><div class="b" style="height:90%"></div><div class="b alt" style="height:80%"></div></div><div class="grp"><div class="b" style="height:62%"></div><div class="b alt" style="height:70%"></div></div><div class="grp"><div class="b" style="height:40%"></div><div class="b alt" style="height:35%"></div></div></div><div class="bars-x"><span>M45</span><span>M46</span><span>M47</span><span>M48</span><span>M49</span></div></div></div>
+    <div class="card"><div class="card-h"><h3>Beban kerja developer</h3></div>
+      <div class="card-b stack">
+        <div class="stack" style="gap:4px"><div class="row"><div class="avatar">AS</div><span>Andi</span><span class="xs t2" style="margin-left:auto">6 aktif · 1 darurat</span></div><div class="meter"><i style="width:75%"></i></div></div>
+        <div class="stack" style="gap:4px"><div class="row"><div class="avatar">RN</div><span>Rina</span><span class="xs t2" style="margin-left:auto">3 aktif</span></div><div class="meter"><i style="width:38%"></i></div></div>
+        <div class="stack" style="gap:4px"><div class="row"><div class="avatar">YG</div><span>Yoga</span><span class="xs t2" style="margin-left:auto">1 aktif</span></div><div class="meter"><i style="width:12%"></i></div></div>
+      </div></div>
+  </div>
+  <div class="card only-sa" style="overflow:hidden"><div class="card-h"><h3>Per PT</h3></div>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>PT</th><th>Aktif</th><th>Menunggu klien</th><th>SLA terlewat</th><th>Kuota bulan ini</th><th>Kontrak berakhir</th></tr></thead><tbody>
+      <tr data-go="klien"><td><span class="mono t2">PTA</span> PT Andalan Abadi</td><td>5</td><td>3</td><td>0</td><td>3/5 revisi</td><td class="t2">31 Mei 2027</td></tr>
+      <tr data-go="klien"><td><span class="mono t2">PTB</span> PT Bina Sejahtera</td><td>4</td><td>1</td><td><span class="sla breach">1</span></td><td>—</td><td class="t2">28 Feb 2027</td></tr>
+      <tr data-go="klien"><td><span class="mono t2">PTC</span> PT Cipta Mandiri</td><td>3</td><td>1</td><td>0</td><td>6/10 jam</td><td><span class="badge badge-outline">15 Jan 2027</span></td></tr>
+    </tbody></table></div></div>
+</section>
+
+<!-- ===== Issue induk ===== -->
+<section class="view" data-view="issue">
+  <div class="page-h"><div class="ttl"><h1>Issue induk</h1><p class="t2">Satu masalah produk yang dilaporkan beberapa PT. Selesaikan sekali, semua pelapor dikabari.</p></div><div class="actions"><button class="btn btn-primary"><i data-lucide="plus"></i>Issue baru</button></div></div>
+  <div class="layout" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">
+    <div class="card"><a class="lrow" style="background:var(--bg-active)"><i data-lucide="layers"></i><span class="grow">Validasi qty null saat simpan transaksi</span><span class="xs t2">3 tiket · 2 PT</span></a><a class="lrow"><i data-lucide="layers"></i><span class="grow">Cetak struk terpotong di printer 58 mm</span><span class="xs t2">4 tiket · 3 PT</span></a><a class="lrow t3"><i data-lucide="check"></i><span class="grow">Ekspor Excel kosong di Safari</span><span class="xs">selesai</span></a></div>
+    <div class="card"><div class="card-h"><h3 style="flex:1">Validasi qty null saat simpan transaksi</h3><span class="badge badge-outline">Terbuka</span></div>
+      <div class="card-b stack">
+        <dl class="dl"><dt>Produk</dt><dd>Aplikasi Kasir</dd><dt>Dibuat</dt><dd>Andi · 9 Des 2026</dd><dt>Rilis</dt><dd class="mono">v1.4.1</dd></dl>
+        <p class="t2">Transaksi dengan item tanpa qty memicu error 500 saat disimpan.</p>
+        <div class="card" style="box-shadow:none"><a class="lrow" data-go="inbox"><span class="mono xs t2">PTA-0012</span><span class="grow">Tombol simpan error</span><span class="badge badge-outline">Siap UAT</span></a><a class="lrow" data-go="inbox"><span class="mono xs t2">PTA-0014</span><span class="grow">Transaksi gagal di kasir 2</span><span class="badge badge-subtle">Ditinjau</span></a><a class="lrow" data-go="inbox"><span class="mono xs t2">PTC-0007</span><span class="grow">Simpan transaksi error</span><span class="badge badge-subtle">Dikerjakan</span></a></div>
+        <div class="row"><button class="btn btn-secondary btn-sm"><i data-lucide="link"></i>Tautkan tiket</button><span style="flex:1"></span><button class="btn btn-primary btn-sm" id="resolveIssue"><i data-lucide="check"></i>Selesaikan issue</button></div>
+      </div></div>
+  </div>
+</section>
+
+<!-- ===== Rilis ===== -->
+<section class="view" data-view="rilis">
+  <div class="page-h"><div class="ttl"><h1>Rilis</h1><p class="t2">Kumpulan tiket per versi dan pemasangannya di tiap PT.</p></div><div class="actions row"><select class="select" style="width:auto"><option>Aplikasi Kasir</option><option>Aplikasi HR</option></select><button class="btn btn-primary"><i data-lucide="plus"></i>Rilis baru</button></div></div>
+  <div class="layout" style="grid-template-columns:260px minmax(0,1fr)">
+    <div class="card"><a class="lrow" style="background:var(--bg-active)"><span class="mono">v1.4.1</span><span class="grow"></span><span class="badge badge-outline">Staging</span></a><a class="lrow"><span class="mono">v1.4.0</span><span class="grow"></span><span class="badge badge-subtle">Rilis</span></a><a class="lrow"><span class="mono">v1.3.2</span><span class="grow"></span><span class="badge badge-subtle">Rilis</span></a><a class="lrow"><span class="mono">v1.5.0</span><span class="grow"></span><span class="badge badge-subtle">Rencana</span></a></div>
+    <div class="stack">
+      <div class="card"><div class="card-h"><h3 class="mono" style="flex:1">Aplikasi Kasir v1.4.1</h3><span class="badge badge-outline">Staging</span></div>
+        <div class="card-b grid g2"><div class="field"><label>Catatan rilis (Indonesia)</label><textarea class="textarea" style="min-height:64px">Perbaikan simpan transaksi dengan qty kosong.</textarea></div><div class="field"><label>Catatan rilis (English)</label><textarea class="textarea" style="min-height:64px">Fixed saving transactions with empty quantity.</textarea></div></div></div>
+      <div class="card"><div class="card-h"><h3 style="flex:1">Tiket dalam rilis</h3><button class="btn btn-ghost btn-sm"><i data-lucide="plus"></i>Tambah tiket</button></div><a class="lrow" data-go="inbox"><span class="mono xs t2">PTA-0012</span><span class="grow">Tombol simpan error</span><span class="xs t3">PT Andalan</span></a><a class="lrow" data-go="inbox"><span class="mono xs t2">PTC-0007</span><span class="grow">Simpan transaksi error</span><span class="xs t3">PT Cipta</span></a></div>
+      <div class="card" style="overflow:hidden"><div class="card-h"><h3>Pemasangan per PT</h3></div><table class="tbl"><thead><tr><th>PT</th><th>Versi sekarang</th><th>Status</th><th></th></tr></thead><tbody>
+        <tr><td>PT Andalan Abadi</td><td class="mono">v1.4.0</td><td class="t2">Belum</td><td style="text-align:right"><button class="btn btn-secondary btn-sm">Tandai terpasang</button></td></tr>
+        <tr><td>PT Cipta Mandiri</td><td class="mono">v1.4.1</td><td>Terpasang 9 Des, 16.00</td><td></td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Klien ===== -->
+<section class="view" data-view="klien">
+  <div class="page-h"><div class="ttl"><div class="row"><div class="logo-slot" style="width:32px;height:32px;border-style:solid;background:var(--bg-subtle)">PTA</div><h1>PT Andalan Abadi</h1><span class="badge badge-subtle">Aktif</span></div><p class="t2"><span class="mono">PTA</span> · 3 produk · 7/10 akun · domain @andalan.co.id</p></div><div class="actions row"><button class="btn btn-secondary"><i data-lucide="pencil"></i>Ubah</button><button class="btn btn-secondary btn-icon" aria-label="Lainnya"><i data-lucide="ellipsis"></i></button></div></div>
+  <div class="stack">
+    <div class="ptabs" data-tabs="kl"><button class="ptab" aria-selected="true" data-tab="kp">Produk dan kontrak</button><button class="ptab" data-tab="ku">Pengguna <span class="n">7</span></button><button class="ptab" data-tab="kd">Akses developer</button><button class="ptab" data-tab="kw">Kunci widget</button><button class="ptab" data-tab="ka">Aktivitas</button></div>
+    <div class="tabp on stack" data-tabp="kp">
+      <div class="card" style="overflow:hidden"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Produk</th><th>Versi</th><th>Kontrak</th><th>Periode</th><th>Mode revisi</th><th>SLA</th><th></th></tr></thead><tbody>
+        <tr><td>Aplikasi Kasir <span class="badge badge-subtle">Produk sendiri</span></td><td class="mono">v1.4.0</td><td>Maintenance</td><td class="t2">1 Jun 26 – 31 Mei 27</td><td>Kuota 5 revisi/bln</td><td>Standar</td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="Ubah"><i data-lucide="pencil"></i></button></td></tr>
+        <tr><td>Website Profil <span class="badge badge-subtle">Custom</span></td><td class="mono">v2.1</td><td>Maintenance</td><td class="t2">1 Jan 26 – 31 Des 26</td><td>Gratis</td><td>Dasar</td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="Ubah"><i data-lucide="pencil"></i></button></td></tr>
+        <tr><td>Aplikasi HR <span class="badge badge-subtle">Produk sendiri</span></td><td class="mono">v1.0.2</td><td>Garansi</td><td class="t2">15 Okt 26 – 15 Jan 27</td><td>Kuota 10 jam/bln</td><td>Standar</td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="Ubah"><i data-lucide="pencil"></i></button></td></tr>
+      </tbody></table></div></div>
+      <div class="row"><button class="btn btn-secondary btn-sm"><i data-lucide="plus"></i>Tambah produk</button><button class="btn btn-secondary btn-sm"><i data-lucide="file-plus"></i>Tambah kontrak</button></div>
+    </div>
+    <div class="tabp stack" data-tabp="ku"><div class="card"><div class="lrow"><div class="avatar">BS</div><div class="grow"><div>Budi Santoso · Admin</div><div class="xs t3">budi@andalan.co.id · login hari ini</div></div><button class="btn btn-ghost btn-sm"><i data-lucide="eye"></i>Lihat sebagai</button><button class="btn btn-ghost btn-sm btn-icon" aria-label="Menu"><i data-lucide="ellipsis"></i></button></div><div class="lrow"><div class="avatar">SR</div><div class="grow"><div>Sari Rahma · Admin</div><div class="xs t3">sari@andalan.co.id · login kemarin</div></div><button class="btn btn-ghost btn-sm"><i data-lucide="eye"></i>Lihat sebagai</button><button class="btn btn-ghost btn-sm btn-icon" aria-label="Menu"><i data-lucide="ellipsis"></i></button></div><div class="lrow"><div class="avatar">DW</div><div class="grow"><div>Dewi Wulan · Anggota</div><div class="xs t3">Aplikasi HR</div></div><button class="btn btn-ghost btn-sm"><i data-lucide="eye"></i>Lihat sebagai</button><button class="btn btn-ghost btn-sm btn-icon" aria-label="Menu"><i data-lucide="ellipsis"></i></button></div></div></div>
+    <div class="tabp stack" data-tabp="kd"><div class="card"><div class="lrow"><div class="avatar">AS</div><span class="grow">Andi · Super Admin</span><span class="xs t3">semua akses</span></div><div class="lrow"><div class="avatar">RN</div><span class="grow">Rina · Developer</span><span class="xs t2">Seluruh PT</span><button class="btn btn-ghost btn-sm">Cabut</button></div><div class="lrow"><div class="avatar">YG</div><span class="grow">Yoga · Developer</span><span class="xs t2">Website Profil saja</span><button class="btn btn-ghost btn-sm">Cabut</button></div></div><div class="row"><button class="btn btn-secondary btn-sm"><i data-lucide="user-plus"></i>Tugaskan developer</button></div></div>
+    <div class="tabp stack" data-tabp="kw"><div class="card" style="overflow:hidden"><table class="tbl"><thead><tr><th>Produk</th><th>Kunci</th><th>Domain diizinkan</th><th></th></tr></thead><tbody><tr><td>Aplikasi Kasir</td><td class="mono">wk_PTA_3f9a••••</td><td class="mono t2">kasir.andalan.co.id</td><td style="text-align:right"><button class="btn btn-ghost btn-sm">Cabut</button></td></tr></tbody></table></div><div class="row"><button class="btn btn-secondary btn-sm"><i data-lucide="key-round"></i>Buat kunci</button></div></div>
+    <div class="tabp stack" data-tabp="ka"><div class="card"><div class="lrow"><i data-lucide="user-plus"></i><span class="grow">Budi mengundang rudi@andalan.co.id sebagai Anggota</span><span class="xs t3">2 Des</span></div><div class="lrow"><i data-lucide="key-round"></i><span class="grow">Andi membuka kolom rahasia di PTA-0010</span><span class="xs t3">28 Nov</span></div><div class="lrow"><i data-lucide="file-text"></i><span class="grow">Andi mengubah kontrak Aplikasi Kasir</span><span class="xs t3">1 Jun</span></div></div></div>
+  </div>
+</section>
+
+<!-- ===== Produk ===== -->
+<section class="view" data-view="produk">
+  <div class="page-h"><div class="ttl"><h1>Aplikasi Kasir</h1><p class="t2">Produk sendiri · dipakai 2 PT · versi terbaru <span class="mono">v1.4.1</span></p></div><div class="actions"><button class="btn btn-secondary"><i data-lucide="pencil"></i>Ubah</button></div></div>
+  <div class="grid g2">
+    <div class="card"><div class="card-h"><h3 style="flex:1">Field tambahan</h3><button class="btn btn-ghost btn-sm"><i data-lucide="plus"></i>Tambah field</button></div>
+      <div class="lrow"><i data-lucide="grip-vertical" class="t3"></i><span class="grow">Nomor struk</span><span class="badge badge-subtle">Teks</span><span class="xs t3">opsional · Bug</span></div>
+      <div class="lrow"><i data-lucide="grip-vertical" class="t3"></i><span class="grow">Nomor kasir</span><span class="badge badge-subtle">Pilihan</span><span class="xs t3">wajib · Bug</span></div>
+      <div class="lrow"><i data-lucide="grip-vertical" class="t3"></i><span class="grow">Tanggal transaksi</span><span class="badge badge-subtle">Tanggal</span><span class="xs t3">opsional · semua</span></div></div>
+    <div class="card"><div class="card-h"><h3>PT pemakai</h3></div><a class="lrow" data-go="klien"><span class="mono xs t2">PTA</span><span class="grow">PT Andalan Abadi</span><span class="mono xs">v1.4.0</span></a><a class="lrow" data-go="klien"><span class="mono xs t2">PTC</span><span class="grow">PT Cipta Mandiri</span><span class="mono xs">v1.4.1</span></a></div>
+  </div>
+</section>
+
+<!-- ===== Pengumuman ===== -->
+<section class="view" data-view="pengumuman">
+  <div class="page-h"><div class="ttl"><h1>Pengumuman</h1><p class="t2">Gangguan, maintenance terjadwal, dan info untuk klien.</p></div></div>
+  <div class="layout" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+    <div class="card"><a class="lrow" style="background:var(--bg-active)"><span class="badge badge-solid">Gangguan</span><span class="grow">Website Profil tidak bisa diakses</span><span class="xs t2">aktif</span></a><a class="lrow"><span class="badge badge-outline">Maintenance</span><span class="grow">Pemeliharaan server kasir</span><span class="xs t3">13 Des</span></a><a class="lrow"><span class="badge badge-subtle">Info</span><span class="grow">Fitur laporan per kasir</span><span class="xs t3">selesai</span></a></div>
+    <div class="card"><div class="card-h"><h3>Gangguan · Website Profil</h3></div><div class="card-b stack">
+      <div class="grid g2"><div class="field"><label>Jenis</label><select class="select"><option>Gangguan</option><option>Maintenance</option><option>Info</option></select></div><div class="field"><label>Cakupan</label><select class="select"><option>PT Andalan Abadi · Website Profil</option><option>Semua PT · Aplikasi Kasir</option></select></div></div>
+      <div class="field"><label>Judul (Indonesia)</label><input class="input" value="Website Profil sedang mengalami gangguan"></div>
+      <div class="field"><label>Judul (English)</label><input class="input" value="Company website is currently down"></div>
+      <div class="grid g2"><div class="field"><label>Mulai</label><input class="input mono" value="9 Des 2026 09.10"></div><div class="field"><label>Selesai</label><input class="input" placeholder="Sampai ditutup"></div></div>
+      <div class="xs t3">Pratinjau di portal klien</div>
+      <div class="notice"><i data-lucide="megaphone"></i><div style="flex:1"><div style="font-weight:500">Website Profil sedang mengalami gangguan</div><div class="t2 xs">Sejak 09.10. Tim sedang menangani, tidak perlu melapor ulang.</div></div></div>
+      <div class="row"><button class="btn btn-primary btn-sm">Simpan</button><button class="btn btn-secondary btn-sm">Tutup gangguan</button></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ===== Laporan ===== -->
+<section class="view" data-view="laporan">
+  <div class="page-h"><div class="ttl"><h1>Laporan</h1><p class="t2">Laporan bulanan per PT untuk lampiran tagihan maintenance.</p></div></div>
+  <div class="card card-b row" style="align-items:flex-end"><div class="field" style="width:240px"><label>PT</label><select class="select"><option>PT Andalan Abadi</option><option>PT Bina Sejahtera</option></select></div><div class="field" style="width:180px"><label>Bulan</label><select class="select"><option>November 2026</option><option>Oktober 2026</option></select></div><button class="btn btn-primary"><i data-lucide="download"></i>Unduh PDF</button><button class="btn btn-secondary"><i data-lucide="sheet"></i>Ekspor CSV</button><label class="check switch" style="margin-left:auto"><input type="checkbox" checked>Kirim otomatis ke Admin Klien tiap tanggal 1</label></div>
+  <div class="card"><div class="card-h"><h3>Pratinjau · PT Andalan Abadi · November 2026</h3></div><div class="card-b grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"><div><div class="xs t3">Tiket</div><div class="metric v" style="padding:0">14</div><div class="xs t2">8 bug · 4 revisi · 2 pertanyaan</div></div><div><div class="xs t3">Kepatuhan SLA</div><div class="metric v" style="padding:0">100%</div></div><div><div class="xs t3">Jam kerja</div><div class="metric v mono" style="padding:0">21,5</div></div><div><div class="xs t3">Kuota revisi</div><div class="metric v" style="padding:0">4/5</div></div></div></div>
+</section>
+
+<!-- ===== Pengaturan ===== -->
+<section class="view" data-view="pengaturan">
+  <div class="page-h"><div class="ttl"><h1>Pengaturan</h1></div></div>
+  <div class="with-subnav">
+    <nav class="subnav" data-tabs="set">
+      <a class="nav-item only-sa" data-tab="sla" aria-current="page"><i data-lucide="timer"></i>SLA dan jam kerja</a>
+      <a class="nav-item only-sa" data-tab="auto"><i data-lucide="workflow"></i>Aturan otomatis</a>
+      <a class="nav-item only-sa" data-tab="lbl"><i data-lucide="tag"></i>Label dan template</a>
+      <a class="nav-item only-sa" data-tab="tim"><i data-lucide="users"></i>Tim dan akses</a>
+      <a class="nav-item only-sa" data-tab="int"><i data-lucide="plug"></i>Integrasi</a>
+      <a class="nav-item only-sa" data-tab="aud"><i data-lucide="scroll-text"></i>Audit log</a>
+      <a class="nav-item" data-tab="prof"><i data-lucide="circle-user-round"></i>Profil dan notifikasi</a>
+    </nav>
+    <div class="stack">
+      <div class="tabp on stack" data-tabp="sla">
+        <div class="card" style="overflow:hidden"><div class="card-h"><h3 style="flex:1">Paket SLA · Standar</h3><select class="select" style="width:auto;height:28px"><option>Standar</option><option>Dasar</option><option>Premium</option></select></div><table class="tbl"><thead><tr><th>Prioritas</th><th>Respons pertama</th><th>Penyelesaian</th><th>24 jam</th></tr></thead><tbody><tr><td>Darurat</td><td><input class="input mono" style="width:100px;height:28px" value="1 jam"></td><td><input class="input mono" style="width:100px;height:28px" value="8 jam"></td><td><label class="check switch"><input type="checkbox" checked></label></td></tr><tr><td>Tinggi</td><td><input class="input mono" style="width:100px;height:28px" value="4 jam"></td><td><input class="input mono" style="width:100px;height:28px" value="2 hari"></td><td><label class="check switch"><input type="checkbox"></label></td></tr><tr><td>Sedang</td><td><input class="input mono" style="width:100px;height:28px" value="1 hari"></td><td><input class="input mono" style="width:100px;height:28px" value="5 hari"></td><td><label class="check switch"><input type="checkbox"></label></td></tr><tr><td>Rendah</td><td><input class="input mono" style="width:100px;height:28px" value="2 hari"></td><td><input class="input mono" style="width:100px;height:28px" value="10 hari"></td><td><label class="check switch"><input type="checkbox"></label></td></tr></tbody></table></div>
+        <div class="card"><div class="card-h"><h3>Jam kerja</h3></div><div class="card-b stack" style="gap:8px"><div class="row"><span style="width:120px">Senin – Jumat</span><input class="input mono" style="width:90px;height:28px" value="08.00"><span class="t3">–</span><input class="input mono" style="width:90px;height:28px" value="17.00"></div><div class="row"><span style="width:120px">Sabtu, Minggu</span><span class="t3">Libur</span></div><div class="row"><span style="width:120px">Hari libur</span><span class="t2">Libur nasional 2026–2027 (17 hari)</span><a class="link xs">Kelola</a></div></div></div>
+      </div>
+      <div class="tabp stack" data-tabp="auto"><div class="card"><div class="lrow" style="cursor:default"><span class="grow">Pengingat saat butuh info tidak dijawab</span><input class="input mono" style="width:90px;height:28px" value="2 hari"></div><div class="lrow" style="cursor:default"><span class="grow">Tutup otomatis butuh info tanpa jawaban</span><input class="input mono" style="width:90px;height:28px" value="7 hari"></div><div class="lrow" style="cursor:default"><span class="grow">Tutup otomatis siap UAT tanpa konfirmasi</span><input class="input mono" style="width:90px;height:28px" value="5 hari"></div><div class="lrow" style="cursor:default"><span class="grow">Batas buka ulang tiket selesai</span><input class="input mono" style="width:90px;height:28px" value="14 hari"></div><div class="lrow" style="cursor:default"><span class="grow">Balasan otomatis di luar jam kerja</span><label class="check switch"><input type="checkbox" checked></label></div></div></div>
+      <div class="tabp stack" data-tabp="lbl"><div class="card"><div class="card-h"><h3 style="flex:1">Label</h3><button class="btn btn-ghost btn-sm"><i data-lucide="plus"></i>Label baru</button></div><div class="card-b row"><span class="label">frontend</span><span class="label">backend</span><span class="label">database</span><span class="label">server</span></div></div><div class="card"><div class="card-h"><h3 style="flex:1">Template balasan</h3><button class="btn btn-ghost btn-sm"><i data-lucide="plus"></i>Template baru</button></div><div class="lrow"><span class="grow">Mohon kirim screenshot</span><span class="xs t3">ID · EN · → Butuh info</span></div><div class="lrow"><span class="grow">Sudah diperbaiki, mohon dicek</span><span class="xs t3">ID · EN · → Siap UAT</span></div></div></div>
+      <div class="tabp stack" data-tabp="tim"><div class="card"><div class="lrow"><div class="avatar">AS</div><span class="grow">Andi · andi@…</span><span class="badge badge-subtle">Super Admin</span></div><div class="lrow"><div class="avatar">RN</div><span class="grow">Rina</span><span class="badge badge-subtle">Developer</span><span class="xs t3">2 PT</span></div><div class="lrow"><div class="avatar">YG</div><span class="grow">Yoga</span><span class="badge badge-subtle">Developer</span><span class="xs t3">1 produk</span></div></div><div class="row"><button class="btn btn-secondary btn-sm"><i data-lucide="user-plus"></i>Undang developer</button></div></div>
+      <div class="tabp stack" data-tabp="int"><div class="card"><div class="card-h"><i data-lucide="send"></i><h3 style="flex:1">Telegram</h3><span class="badge badge-subtle">Terhubung</span></div><div class="card-b row"><div class="field" style="flex:1"><label>Chat ID grup internal</label><input class="input mono" value="-100198••••"></div><button class="btn btn-secondary" style="align-self:flex-end">Uji kirim</button></div></div><div class="card"><div class="card-h"><i data-lucide="git-branch"></i><h3 style="flex:1">Webhook Git</h3><span class="badge badge-outline">Belum diatur</span></div><div class="card-b"><p class="xs t2">Commit yang menyebut nomor tiket akan tercatat sebagai catatan internal.</p></div></div></div>
+      <div class="tabp stack" data-tabp="aud"><div class="card"><div class="lrow"><i data-lucide="eye"></i><span class="grow">Andi melihat sebagai Budi Santoso (PTA)</span><span class="xs t3">10.05</span></div><div class="lrow"><i data-lucide="key-round"></i><span class="grow">Andi membuka kolom rahasia PTA-0010</span><span class="xs t3">kemarin</span></div><div class="lrow"><i data-lucide="log-in"></i><span class="grow">Rina masuk dengan Google</span><span class="xs t3">kemarin</span></div></div></div>
+      <div class="tabp stack" data-tabp="prof"><div class="card card-b stack"><div class="row"><div class="avatar" style="width:36px;height:36px">AS</div><div><div>Andi Surya</div><div class="xs t3">masuk dengan Google</div></div></div><div class="grid g2"><div class="field"><label>Bahasa</label><select class="select"><option>Indonesia</option><option>English</option></select></div><div class="field"><label>Telegram pribadi</label><input class="input" placeholder="Hubungkan akun Telegram"></div></div></div></div>
+    </div>
+  </div>
+</section>
+
+    </main>
+  </div>
+</div>
+
+<div class="modal" id="resolveModal" role="dialog" aria-labelledby="rsT"><div class="dialog" style="max-width:480px"><div class="b"><h2 id="rsT">Selesaikan issue?</h2><p class="t2">3 tiket dari 2 PT pindah ke Siap UAT. Pesan ini dikirim ke setiap pelapor atas nama Tim Support:</p><textarea class="textarea">Masalah ini sudah kami perbaiki dan pasang di staging. Mohon dicek kembali.</textarea></div><div class="f"><button class="btn btn-secondary" data-close>Batal</button><button class="btn btn-primary" data-close>Selesaikan dan kirim</button></div></div></div>
+
+<div class="raised proto"><span class="xs t3">Peran</span><div class="seg" id="roleSeg"><button data-r="sa" aria-pressed="true">Super Admin</button><button data-r="dev">Developer</button></div></div>
+
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>
+(function(){
+  var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  var shell=document.getElementById('shell'),body=document.body,content=document.getElementById('content');
+  var mqMobile=matchMedia('(max-width:767px)'),mqTablet=matchMedia('(max-width:1279px)');
+  var theme=store.get('in-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  var collapsed=store.get('in-collapsed');if(collapsed===null)collapsed=mqTablet.matches?'true':'false';
+  var role='sa',sel=1;
+  var crumbs={inbox:['Inbox'],kanban:['Kanban'],dashboard:['Dashboard'],issue:['Issue induk'],rilis:['Rilis','Aplikasi Kasir'],klien:['Klien','PT Andalan Abadi'],produk:['Produk','Aplikasi Kasir'],pengumuman:['Pengumuman'],laporan:['Laporan'],pengaturan:['Pengaturan']};
+  var saOnly={klien:1,produk:1,pengumuman:1,laporan:1};
+  var T=[
+    {no:'PTB-0031',t:'Server login down',org:'PT Bina · Aplikasi HR',p:'urgent',sla:'25m',slaC:'',st:'Dikerjakan',as:'AS',un:1,box:'none'},
+    {no:'PTA-0012',t:'Tombol simpan error di menu transaksi',org:'PT Andalan · Aplikasi Kasir',p:3,sla:'jeda',slaC:'paused',st:'Siap UAT',as:'AS',un:0,box:'uat'},
+    {no:'PTC-0007',t:'Laporan stok tidak muncul',org:'PT Cipta · Aplikasi Kasir',p:2,sla:'3j 10m',slaC:'',st:'Dikerjakan',as:'RN',un:1,box:'none'},
+    {no:'PTA-0011',t:'Tambah kolom NPWP di data pelanggan',org:'PT Andalan · Aplikasi Kasir',p:1,sla:'1h 4j',slaC:'',st:'Estimasi',as:'AS',un:0,box:'est'},
+    {no:'PTB-0029',t:'Export absensi bulanan gagal',org:'PT Bina · Aplikasi HR',p:2,sla:'lewat 2j',slaC:'breach',st:'Ditinjau',as:'',un:0,box:'none'},
+    {no:'PTA-0009',t:'Data karyawan ganda setelah impor',org:'PT Andalan · Aplikasi HR',p:2,sla:'jeda',slaC:'paused',st:'Butuh info',as:'RN',un:0,box:'info'}
+  ];
+  function prio(p){return p==='urgent'?'<span class="badge badge-solid"><i data-lucide="triangle-alert"></i>Darurat</span>':'<span class="prio" data-level="'+p+'"><i></i><i></i><i></i></span>'}
+  function slaHtml(x){return '<span class="sla '+x.slaC+'">'+(x.slaC==='paused'?'<i data-lucide="pause"></i>':'')+x.sla+'</span>'}
+  function renderList(){
+    var h='';T.forEach(function(x,i){h+='<div class="titem'+(x.p==='urgent'?' urgent':'')+'" aria-selected="'+(i===sel)+'" data-i="'+i+'"><span class="'+(x.un?'unread':'read')+'"></span><span class="mono xs t2">'+x.no+'</span><span style="justify-self:end">'+slaHtml(x)+'</span><span></span><span class="ttl">'+x.t+'</span><span></span><span class="sub">'+x.org+' · '+x.st+'</span><span class="row" style="gap:6px;justify-self:end">'+prio(x.p)+(x.as?'<span class="avatar" style="width:18px;height:18px;font-size:9px">'+x.as+'</span>':'<span class="xs t3">—</span>')+'</span></div>'});
+    document.getElementById('tlist').innerHTML=h;
+  }
+  function props(x){
+    return '<div class="props-h">Properti</div>'+
+    '<div class="prop"><span>Status</span><span class="pbtn">'+x.st+' <i data-lucide="chevron-down" class="t3"></i></span></div>'+
+    '<div class="prop"><span>Assignee</span><span class="pbtn">'+(x.as?'<span class="avatar" style="width:18px;height:18px;font-size:9px">'+x.as+'</span>'+(x.as==='AS'?'Andi':'Rina'):'<span class="t3">Belum</span> <span class="link xs">Ambil</span>')+'</span></div>'+
+    '<div class="prop"><span>Prioritas</span><span class="pbtn">'+prio(x.p)+'</span></div>'+
+    '<div class="prop"><span>Jenis</span><span class="pbtn">'+(x.box==='est'?'Revisi':'Bug')+'</span></div>'+
+    '<div class="prop"><span>Label</span><span class="pbtn" style="flex-wrap:wrap"><span class="label">backend</span><i data-lucide="plus" class="t3"></i></span></div>'+
+    '<div class="props-sep"></div><div class="props-h">SLA</div>'+
+    '<div class="prop"><span>Respons</span><span class="xs t2">Terpenuhi 19m</span></div>'+
+    '<div class="prop"><span>Penyelesaian</span><span>'+slaHtml(x)+'</span></div>'+
+    '<div class="props-sep"></div><div class="props-h">Lainnya</div>'+
+    '<div class="prop"><span>Terdampak</span><span>3 orang</span></div>'+
+    '<div class="prop"><span>Issue induk</span><span class="pbtn" data-go="issue">Validasi qty null</span></div>'+
+    '<div class="prop"><span>Rilis</span><span class="pbtn mono" data-go="rilis">v1.4.1</span></div>'+
+    '<div class="prop"><span>Rahasia</span><span class="pbtn"><i data-lucide="key-round"></i>Akun staging <span class="link xs">Buka</span></span></div>'+
+    '<div class="prop"><span>Waktu</span><span class="pbtn">2j 30m <span class="link xs">Catat</span></span></div>'+
+    '<div class="prop"><span>Pengikut</span><span class="row" style="gap:4px"><span class="avatar" style="width:18px;height:18px;font-size:9px">BS</span><span class="avatar" style="width:18px;height:18px;font-size:9px">SR</span></span></div>';
+  }
+  var boxes={
+    none:'',
+    uat:'<div class="notice quiet"><i data-lucide="hourglass"></i><span style="flex:1">Menunggu konfirmasi klien sejak 13.40 · pengingat 11 Des · tutup otomatis 14 Des</span></div>',
+    info:'<div class="notice quiet"><i data-lucide="hourglass"></i><span style="flex:1">Menunggu jawaban klien sejak 2 hari · pengingat sudah terkirim · tutup otomatis 16 Des</span></div>',
+    est:'<div class="card"><div class="card-h"><i data-lucide="clipboard-list"></i><h3 style="flex:1">Estimasi untuk persetujuan klien</h3><span class="xs t3">Kuota PTA: 3 dari 5 terpakai</span></div><div class="card-b stack"><div class="field"><label>Lingkup pekerjaan</label><textarea class="textarea" style="min-height:56px">Kolom NPWP di form dan daftar pelanggan, ikut di ekspor Excel.</textarea></div><div class="row"><div class="field" style="width:120px"><label>Jam</label><input class="input mono" value="4"></div><label class="check" style="margin-top:22px"><input type="checkbox" checked>Potong kuota</label><span style="flex:1"></span><button class="btn btn-primary btn-sm" style="margin-top:22px">Kirim ke Admin Klien</button></div></div></div>'
+  };
+  function renderDetail(){
+    var x=T[sel];
+    document.getElementById('dNo').textContent=x.no;document.getElementById('dOrg').textContent=x.org;document.getElementById('dTitle').textContent=x.t;
+    document.getElementById('dBox').innerHTML=boxes[x.box];
+    document.getElementById('propsSide').innerHTML=props(x);document.getElementById('propsInline').innerHTML=props(x);
+  }
+  function renderKanban(){
+    var cols=[['Baru',0,[]],['Ditinjau',0,[4]],['Butuh info',1,[5]],['Estimasi',0,[3]],['Menunggu persetujuan',1,[]],['Dikerjakan',0,[0,2]],['Review',0,[]],['Siap UAT',1,[1]]],h='';
+    cols.forEach(function(c){h+='<div class="kcol'+(c[1]?' waiting':'')+'"><div class="kcol-h">'+c[0]+' <span class="n">'+c[2].length+'</span>'+(c[1]?'<i data-lucide="hourglass" class="t3" style="margin-left:auto"></i>':'')+'</div>';
+      c[2].forEach(function(i){var x=T[i];h+='<div class="kcard'+(x.p==='urgent'?' urgent':'')+'" data-go="inbox" data-i="'+i+'"><div class="row"><span class="mono xs t2">'+x.no+'</span><span style="margin-left:auto">'+slaHtml(x)+'</span></div><div>'+x.t+'</div><div class="row"><span class="xs t3" style="flex:1">'+x.org.split(' · ')[0]+'</span>'+prio(x.p)+(x.as?'<span class="avatar" style="width:18px;height:18px;font-size:9px">'+x.as+'</span>':'')+'</div></div>'});
+      if(!c[2].length)h+='<div class="xs t3" style="padding:8px 4px">Kosong</div>';h+='</div>'});
+    document.getElementById('kanban').innerHTML=h;
+  }
+  function icons(){if(window.lucide)lucide.createIcons()}
+  function render(){
+    document.documentElement.setAttribute('data-theme',theme);shell.setAttribute('data-collapsed',collapsed);body.setAttribute('data-role',role);
+    document.getElementById('roleLabel').textContent=role==='sa'?'Super Admin':'Developer';
+    document.getElementById('themeBtn').innerHTML='<i data-lucide="'+(theme==='dark'?'sun':'moon')+'"></i>';
+    document.getElementById('collapseBtn').innerHTML='<i data-lucide="'+(collapsed==='true'?'panel-left-open':'panel-left-close')+'"></i><span class="hide-collapsed">Ciutkan</span>';
+    icons();
+  }
+  function go(view){
+    if(!crumbs[view])view='inbox';
+    if(saOnly[view]&&role!=='sa')view='inbox';
+    document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('on',v.dataset.view===view)});
+    content.classList.toggle('flush',view==='inbox');
+    document.querySelectorAll('[data-nav]').forEach(function(n){if(n.dataset.nav===view)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
+    if(view==='inbox'){renderList();renderDetail()}
+    if(view==='kanban')renderKanban();
+    if(view==='pengaturan'&&role!=='sa')setTab('set','prof');
+    var c=crumbs[view],h='';c.forEach(function(x,k){h+=(k?'<span class="hide-sm">/</span>':'')+(k===c.length-1?'<b>'+x+'</b>':'<span class="hide-sm">'+x+'</span>')});
+    document.getElementById('crumb').innerHTML=h;shell.setAttribute('data-open','false');window.scrollTo(0,0);icons();
+  }
+  function setTab(group,tab){
+    var g=document.querySelector('[data-tabs="'+group+'"]');
+    g.querySelectorAll('[data-tab]').forEach(function(b){var on=b.dataset.tab===tab;if(b.classList.contains('ptab'))b.setAttribute('aria-selected',on);else if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+    g.parentNode.querySelectorAll('[data-tabp]').forEach(function(p){p.classList.toggle('on',p.dataset.tabp===tab)});
+    icons();
+  }
+  function route(){go((location.hash||'#inbox').slice(1))}
+  addEventListener('hashchange',route);
+  document.addEventListener('click',function(e){
+    var it=e.target.closest('.titem');if(it){sel=+it.dataset.i;renderList();renderDetail();document.getElementById('inbox').classList.add('show-detail');icons();return}
+    var el=e.target.closest('[data-go],[data-nav]');if(el){e.preventDefault();if(el.dataset.i)sel=+el.dataset.i;var v=el.dataset.go||el.dataset.nav;if(location.hash==='#'+v)go(v);else location.hash=v;return}
+    var tb=e.target.closest('[data-tabs] [data-tab]');if(tb){setTab(tb.closest('[data-tabs]').dataset.tabs,tb.dataset.tab);return}
+    if(e.target.closest('#backBtn')){document.getElementById('inbox').classList.remove('show-detail');return}
+    if(e.target.closest('#resolveIssue')){document.getElementById('resolveModal').classList.add('on');return}
+    if(e.target.closest('[data-close]')||e.target.id==='resolveModal'){document.getElementById('resolveModal').classList.remove('on');return}
+    var rb=e.target.closest('#roleSeg button');if(rb){role=rb.dataset.r;document.querySelectorAll('#roleSeg button').forEach(function(b){b.setAttribute('aria-pressed',b===rb)});render();route();return}
+    var sg=e.target.closest('.seg button');if(sg){sg.parentNode.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',b===sg)});return}
+    var ct=e.target.closest('.composer .tab');if(ct){ct.parentNode.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b===ct)});return}
+  });
+  addEventListener('keydown',function(e){
+    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!document.querySelector('.view.on.inbox'))return;
+    if(e.key==='j'||e.key==='k'){sel=Math.max(0,Math.min(T.length-1,sel+(e.key==='j'?1:-1)));renderList();renderDetail();icons()}
+    if(e.key==='r'||e.key==='n'){var tabs=document.querySelectorAll('.composer .tab');tabs.forEach(function(b,i){b.setAttribute('aria-selected',(e.key==='r'?0:1)===i)});document.querySelector('.composer textarea').focus();e.preventDefault()}
+  });
+  document.getElementById('menuBtn').onclick=function(){if(mqMobile.matches)shell.setAttribute('data-open',shell.getAttribute('data-open')==='true'?'false':'true');else{collapsed=collapsed==='true'?'false':'true';store.set('in-collapsed',collapsed);render()}};
+  document.getElementById('collapseBtn').onclick=function(){if(mqMobile.matches)shell.setAttribute('data-open','false');else{collapsed=collapsed==='true'?'false':'true';store.set('in-collapsed',collapsed);render()}};
+  document.getElementById('overlay').onclick=function(){shell.setAttribute('data-open','false')};
+  document.getElementById('themeBtn').onclick=function(){theme=theme==='dark'?'light':'dark';store.set('in-theme',theme);render()};
+  render();route();
+})();
+</script>
+</body>
+</html>

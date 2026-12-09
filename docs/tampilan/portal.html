@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipe Portal Klien</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fondasi.css">
+<style>
+/* Khusus prototipe: router tampilan, kontrol peran. Bukan bagian aplikasi. */
+.view{display:none}.view.on{display:flex;flex-direction:column;gap:24px}
+body[data-role="member"] .only-admin,body[data-role="viewer"] .only-admin,body[data-role="viewer"] .can-write{display:none!important}
+body[data-role="admin"] .not-admin{display:none!important}
+.proto{position:fixed;right:16px;bottom:16px;z-index:40;display:flex;align-items:center;gap:8px;padding:6px 8px;flex-wrap:wrap;max-width:calc(100vw - 32px)}
+.modal{position:fixed;inset:0;z-index:50;background:var(--overlay);display:none;place-items:center;padding:16px}
+.modal.on{display:grid}
+[data-state-box]{display:none}[data-state-box].on{display:flex}
+.ptab-panel{display:none}.ptab-panel.on{display:flex}
+#loginPage{display:none}
+body.login #loginPage{display:grid}body.login #shell{display:none}
+@media (max-width:767px){.topbar .lbl{display:none}}
+</style>
+</head>
+<body data-density="comfortable" data-role="admin">
+
+<!-- ===== Masuk ===== -->
+<div class="center-page" id="loginPage">
+  <div class="stack" style="align-items:center;width:100%">
+    <div class="card auth">
+      <div class="row"><div class="logo-slot">logo</div><span style="font-weight:500">Helpdesk</span></div>
+      <div class="stack" style="gap:4px"><h1>Masuk ke portal support</h1><p class="t2">Laporkan masalah dan pantau tiket produk Anda.</p></div>
+      <button class="btn btn-secondary" style="width:100%" data-go="beranda"><i data-lucide="chrome"></i>Masuk dengan Google</button>
+      <div class="divider">atau</div>
+      <div class="field"><label for="le">Email</label><input class="input" id="le" placeholder="nama@perusahaan.co.id"></div>
+      <button class="btn btn-primary" style="width:100%" id="magicBtn">Kirim link masuk</button>
+      <div class="notice quiet xs" id="magicSent" style="display:none"><i data-lucide="mail-check"></i><span>Cek email Anda. Link berlaku 15 menit.</span></div>
+      <p class="xs t3">Belum punya akun? Hubungi admin perusahaan Anda.</p>
+    </div>
+    <div class="seg"><button aria-pressed="true">Indonesia</button><button>English</button></div>
+  </div>
+</div>
+
+<div class="shell" id="shell" data-collapsed="false" data-open="false">
+  <div class="overlay" id="overlay"></div>
+  <aside class="sidebar" aria-label="Navigasi utama">
+    <div class="brand"><div class="logo-slot">logo</div><span class="hide-collapsed" style="font-weight:500">Helpdesk</span></div>
+    <div class="org" title="PT Andalan Abadi"><div class="logo-slot">PTA</div><div class="hide-collapsed" style="min-width:0"><div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">PT Andalan Abadi</div><div class="xs t3" id="roleLabel">Admin Klien</div></div></div>
+    <a class="nav-item" data-nav="beranda" title="Beranda"><i data-lucide="house"></i><span class="hide-collapsed">Beranda</span></a>
+    <a class="nav-item" data-nav="tiket" title="Tiket"><i data-lucide="ticket"></i><span class="hide-collapsed">Tiket</span><span class="count hide-collapsed">3</span></a>
+    <a class="nav-item" data-nav="produk" title="Produk"><i data-lucide="package"></i><span class="hide-collapsed">Produk</span></a>
+    <div class="nav-label hide-collapsed only-admin">Admin</div>
+    <a class="nav-item only-admin" data-nav="pengguna" title="Pengguna"><i data-lucide="users"></i><span class="hide-collapsed">Pengguna</span></a>
+    <a class="nav-item only-admin" data-nav="kontrak" title="Kontrak"><i data-lucide="file-text"></i><span class="hide-collapsed">Kontrak</span></a>
+    <div class="spacer"></div>
+    <a class="nav-item" data-nav="profil" title="Profil"><i data-lucide="circle-user-round"></i><span class="hide-collapsed">Profil</span></a>
+    <a class="nav-item" id="collapseBtn" title="Ciutkan sidebar"><i data-lucide="panel-left-close"></i><span class="hide-collapsed">Ciutkan</span></a>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-icon btn-sm" id="menuBtn" aria-label="Buka atau ciutkan menu"><i data-lucide="panel-left"></i></button>
+      <nav class="crumb" id="crumb"></nav>
+      <div class="search"><i data-lucide="search"></i><span class="hide-sm">Cari tiket</span><span class="kbd hide-sm">Ctrl K</span></div>
+      <a class="btn btn-primary btn-sm can-write" data-go="buat"><i data-lucide="plus"></i><span class="lbl">Laporkan masalah</span></a>
+      <button class="btn btn-ghost btn-icon btn-sm" id="themeBtn" aria-label="Ganti tema"><i data-lucide="moon"></i></button>
+      <button class="btn btn-ghost btn-icon btn-sm" aria-label="Notifikasi"><i data-lucide="bell"></i></button>
+      <a class="avatar" data-go="profil" style="cursor:pointer">BS</a>
+    </header>
+
+    <main class="content">
+
+<!-- ===== Beranda ===== -->
+<section class="view" data-view="beranda">
+  <div class="page-h"><div class="ttl"><h1>Selamat pagi, Budi</h1><p class="t2">PT Andalan Abadi · 3 produk</p></div></div>
+
+  <div class="notice"><i data-lucide="megaphone"></i><div style="flex:1"><div style="font-weight:500">Website Profil sedang mengalami gangguan</div><div class="t2 xs">Sejak 09.10. Tim sedang menangani, tidak perlu melapor ulang.</div></div><a class="link xs" data-go="produk-detail">Lihat</a></div>
+
+  <div class="notice attn" style="flex-direction:column;gap:8px">
+    <div class="row"><i data-lucide="circle-alert"></i><span style="font-weight:500">Perlu tindakan Anda</span></div>
+    <div class="row only-admin" style="flex-wrap:nowrap"><span class="mono xs t2">PTA-0011</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Tambah kolom NPWP · menunggu persetujuan</span><a class="btn btn-secondary btn-sm" data-go="detail" data-state="approval">Tinjau</a></div>
+    <div class="row" style="flex-wrap:nowrap"><span class="mono xs t2">PTA-0012</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Tombol simpan error · silakan dicek</span><a class="btn btn-secondary btn-sm" data-go="detail" data-state="uat">Cek</a></div>
+    <div class="row" style="flex-wrap:nowrap"><span class="mono xs t2">PTA-0009</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Data karyawan ganda · menunggu jawaban</span><a class="btn btn-secondary btn-sm" data-go="detail" data-state="info">Balas</a></div>
+  </div>
+
+  <div class="stack">
+    <h2>Produk</h2>
+    <div class="grid g3">
+      <a class="card card-b stack" style="gap:6px;cursor:pointer" data-go="produk-detail"><div class="row"><span style="font-weight:500">Aplikasi Kasir</span><span class="badge badge-subtle" style="margin-left:auto">Normal</span></div><span class="xs t2">2 tiket aktif · <span class="mono">v1.4.0</span></span></a>
+      <a class="card card-b stack" style="gap:6px;cursor:pointer;box-shadow:inset 2px 0 0 var(--text),var(--shadow-xs)" data-go="produk-detail"><div class="row"><span style="font-weight:500">Website Profil</span><span class="badge badge-solid" style="margin-left:auto"><i data-lucide="triangle-alert"></i>Gangguan</span></div><span class="xs t2">1 tiket aktif · <span class="mono">v2.1</span></span></a>
+      <a class="card card-b stack" style="gap:6px;cursor:pointer" data-go="produk-detail"><div class="row"><span style="font-weight:500">Aplikasi HR</span><span class="badge badge-subtle" style="margin-left:auto">Normal</span></div><span class="xs t2">1 tiket aktif · <span class="mono">v1.0.2</span></span></a>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="stack">
+      <div class="row"><h2>Update terbaru</h2><a class="link xs" style="margin-left:auto" data-go="tiket">Semua tiket</a></div>
+      <div class="card">
+        <a class="lrow" data-go="detail" data-state="uat"><span class="mono xs t2">PTA-0012</span><span class="grow">Tombol simpan error di menu transaksi</span><span class="badge badge-solid"><i data-lucide="circle-dot"></i>Silakan dicek</span></a>
+        <a class="lrow" data-go="detail" data-state="approval"><span class="mono xs t2">PTA-0011</span><span class="grow">Tambah kolom NPWP di data pelanggan</span><span class="badge badge-solid"><i data-lucide="circle-dot"></i>Menunggu persetujuan</span></a>
+        <a class="lrow" data-go="detail" data-state="info"><span class="mono xs t2">PTA-0009</span><span class="grow">Data karyawan ganda setelah impor</span><span class="badge badge-solid"><i data-lucide="circle-dot"></i>Menunggu jawaban</span></a>
+        <a class="lrow" data-go="detail" data-state="done"><span class="mono xs t2">PTA-0010</span><span class="grow">Ganti logo di header website</span><span class="badge badge-outline"><i data-lucide="circle-dashed"></i>Sedang dikerjakan</span></a>
+        <a class="lrow" data-go="detail" data-state="done"><span class="mono xs t2">PTA-0008</span><span class="grow">Cara ekspor laporan bulanan</span><span class="badge badge-subtle"><i data-lucide="check"></i>Selesai</span></a>
+      </div>
+    </div>
+    <div class="stack only-admin">
+      <h2>Kuota bulan ini</h2>
+      <div class="card card-b stack">
+        <div class="stack" style="gap:6px"><div class="row"><span>Aplikasi Kasir</span><span class="xs t2" style="margin-left:auto">3 dari 5 revisi</span></div><div class="meter"><i style="width:60%"></i></div></div>
+        <div class="stack" style="gap:6px"><div class="row"><span>Aplikasi HR</span><span class="xs t2" style="margin-left:auto">2 dari 10 jam</span></div><div class="meter"><i style="width:20%"></i></div></div>
+        <a class="link xs" data-go="kontrak">Lihat kontrak</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Daftar tiket ===== -->
+<section class="view" data-view="tiket">
+  <div class="page-h"><div class="ttl"><h1>Tiket</h1><p class="t2">Semua laporan untuk produk PT Andalan Abadi.</p></div><div class="actions can-write"><a class="btn btn-primary" data-go="buat"><i data-lucide="plus"></i>Laporkan masalah</a></div></div>
+  <div class="stack">
+    <div class="ptabs"><button class="ptab" aria-selected="true">Perlu tindakan <span class="n">3</span></button><button class="ptab">Aktif <span class="n">5</span></button><button class="ptab">Selesai <span class="n">24</span></button><button class="ptab">Semua <span class="n">29</span></button></div>
+    <div class="row"><input class="input" style="max-width:260px" placeholder="Cari nomor atau judul"><select class="select" style="width:auto"><option>Semua produk</option><option>Aplikasi Kasir</option><option>Website Profil</option><option>Aplikasi HR</option></select><select class="select" style="width:auto"><option>Semua jenis</option><option>Bug</option><option>Revisi</option><option>Fitur baru</option><option>Pertanyaan</option></select><div class="seg"><button aria-pressed="true">Semua pelapor</button><button>Saya</button></div></div>
+    <div class="card" style="overflow:hidden">
+      <div class="tbl-wrap" style="overflow-x:auto"><table class="tbl">
+        <thead><tr><th>Tiket</th><th>Judul</th><th>Produk</th><th>Jenis</th><th>Status</th><th>Diperbarui</th><th>Pelapor</th></tr></thead>
+        <tbody>
+          <tr data-go="detail" data-state="approval"><td class="mono t2">PTA-0011</td><td>Tambah kolom NPWP di data pelanggan</td><td class="t2">Aplikasi Kasir</td><td><span class="badge badge-subtle">Revisi</span></td><td><span class="badge badge-solid"><i data-lucide="circle-dot"></i>Menunggu persetujuan</span></td><td class="t2">1 jam lalu</td><td class="t2">Sari</td></tr>
+          <tr data-go="detail" data-state="uat"><td class="mono t2">PTA-0012</td><td>Tombol simpan error di menu transaksi</td><td class="t2">Aplikasi Kasir</td><td><span class="badge badge-subtle">Bug</span></td><td><span class="badge badge-solid"><i data-lucide="circle-dot"></i>Silakan dicek</span></td><td class="t2">2 jam lalu</td><td class="t2">Budi</td></tr>
+          <tr data-go="detail" data-state="info"><td class="mono t2">PTA-0009</td><td>Data karyawan ganda setelah impor</td><td class="t2">Aplikasi HR</td><td><span class="badge badge-subtle">Bug</span></td><td><span class="badge badge-solid"><i data-lucide="circle-dot"></i>Menunggu jawaban</span></td><td class="t2">Kemarin</td><td class="t2">Dewi</td></tr>
+        </tbody>
+      </table></div>
+      <div class="tcards">
+        <a class="lrow" style="flex-direction:column;align-items:stretch;gap:4px" data-go="detail" data-state="approval"><div class="row"><span class="mono xs t2">PTA-0011</span><span class="badge badge-solid" style="margin-left:auto">Menunggu persetujuan</span></div><span>Tambah kolom NPWP di data pelanggan</span><span class="xs t3">Aplikasi Kasir · Revisi · 1 jam lalu</span></a>
+        <a class="lrow" style="flex-direction:column;align-items:stretch;gap:4px" data-go="detail" data-state="uat"><div class="row"><span class="mono xs t2">PTA-0012</span><span class="badge badge-solid" style="margin-left:auto">Silakan dicek</span></div><span>Tombol simpan error di menu transaksi</span><span class="xs t3">Aplikasi Kasir · Bug · 2 jam lalu</span></a>
+        <a class="lrow" style="flex-direction:column;align-items:stretch;gap:4px" data-go="detail" data-state="info"><div class="row"><span class="mono xs t2">PTA-0009</span><span class="badge badge-solid" style="margin-left:auto">Menunggu jawaban</span></div><span>Data karyawan ganda setelah impor</span><span class="xs t3">Aplikasi HR · Bug · Kemarin</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Laporkan masalah ===== -->
+<section class="view" data-view="buat">
+  <div class="page-h"><div class="ttl"><h1>Laporkan masalah</h1><p class="t2">Semakin lengkap laporannya, semakin cepat kami tangani. Draf tersimpan otomatis.</p></div></div>
+  <div class="layout">
+    <div class="stack-lg">
+      <div class="stack"><h2>1. Produk</h2>
+        <div class="rcards">
+          <label class="rcard"><input type="radio" name="prod" checked><span class="rc-t"><i data-lucide="package"></i>Aplikasi Kasir</span><span class="xs t3 mono">v1.4.0</span></label>
+          <label class="rcard"><input type="radio" name="prod"><span class="rc-t"><i data-lucide="package"></i>Website Profil</span><span class="xs t2">Sedang gangguan</span></label>
+          <label class="rcard"><input type="radio" name="prod"><span class="rc-t"><i data-lucide="package"></i>Aplikasi HR</span><span class="xs t3 mono">v1.0.2</span></label>
+        </div>
+      </div>
+      <div class="stack"><h2>2. Jenis</h2>
+        <div class="rcards">
+          <label class="rcard"><input type="radio" name="jenis" value="bug" checked><span class="rc-t"><i data-lucide="bug"></i>Bug</span><span class="xs t2">Ada yang tidak berjalan semestinya</span></label>
+          <label class="rcard"><input type="radio" name="jenis" value="revisi"><span class="rc-t"><i data-lucide="pencil"></i>Revisi</span><span class="xs t2">Ubah tampilan atau perilaku yang sudah ada</span></label>
+          <label class="rcard"><input type="radio" name="jenis" value="fitur"><span class="rc-t"><i data-lucide="sparkles"></i>Fitur baru</span><span class="xs t2">Tambahan kemampuan baru</span></label>
+          <label class="rcard"><input type="radio" name="jenis" value="tanya"><span class="rc-t"><i data-lucide="message-circle"></i>Pertanyaan</span><span class="xs t2">Cara memakai atau minta penjelasan</span></label>
+        </div>
+        <div class="notice quiet xs" id="estNote" style="display:none"><i data-lucide="info"></i><span>Revisi dan fitur baru akan diestimasi lebih dulu dan perlu persetujuan Admin PT sebelum dikerjakan. Kuota revisi bulan ini: 3 dari 5 terpakai.</span></div>
+      </div>
+      <div class="stack"><h2>3. Detail</h2>
+        <div class="card card-b stack">
+          <div class="field"><label for="jdl">Judul</label><input class="input" id="jdl" value="Tombol simpan tidak merespons"><span class="help">Tulis singkat apa yang terjadi. Laporan serupa akan muncul di samping.</span></div>
+          <div class="field"><label for="dsk">Deskripsi</label><textarea class="textarea" id="dsk" placeholder="Ceritakan masalahnya. Gambar bisa ditempel dengan Ctrl+V."></textarea></div>
+          <div class="stack" id="bugFields">
+            <div class="grid g2">
+              <div class="field"><label>Lingkungan</label><div class="seg"><button aria-pressed="true">Production</button><button>Staging</button></div></div>
+              <div class="field"><label for="hal">Halaman atau menu</label><input class="input" id="hal" placeholder="Transaksi > Penjualan"></div>
+            </div>
+            <div class="field"><label for="lgk">Langkah sampai masalah muncul</label><textarea class="textarea" id="lgk" placeholder="1. Buka menu transaksi&#10;2. Isi item&#10;3. Klik simpan"></textarea></div>
+            <div class="grid g2">
+              <div class="field"><label for="hrp">Yang diharapkan</label><textarea class="textarea" id="hrp" style="min-height:64px" placeholder="Transaksi tersimpan"></textarea></div>
+              <div class="field"><label for="ktn">Yang terjadi</label><textarea class="textarea" id="ktn" style="min-height:64px" placeholder="Muncul pesan error 500"></textarea></div>
+            </div>
+          </div>
+          <div class="field"><label for="nst">Nomor struk <span class="t3" style="font-weight:400">(opsional)</span></label><input class="input mono" id="nst" placeholder="TRX-20261209-0012" style="max-width:280px"><span class="help">Field tambahan khusus Aplikasi Kasir.</span></div>
+        </div>
+      </div>
+      <div class="stack"><h2>4. Lampiran</h2>
+        <div class="dropzone"><i data-lucide="upload"></i><span>Tarik file ke sini, tempel dengan <span class="kbd">Ctrl V</span>, atau <span class="link">pilih file</span></span><span class="xs t3">Gambar, video, PDF · maks 20 MB per file</span></div>
+        <div class="thumbs"><div class="thumb"><div class="img"><i data-lucide="image"></i></div><div class="cap">error-simpan.png</div></div><div class="thumb"><div class="img"><i data-lucide="pen-line"></i></div><div class="cap">Coret gambar</div></div></div>
+        <details class="disclose"><summary><i data-lucide="key-round"></i>Perlu memberi akses login atau server?<i data-lucide="chevron-down" style="margin-left:auto"></i></summary><div class="in stack"><p class="xs t2">Isi di sini, bukan di deskripsi. Hanya Tim Support yang menangani bisa membuka, dan isinya dihapus otomatis saat tiket selesai.</p><div class="grid g2"><div class="field"><label for="sl">Label</label><input class="input" id="sl" placeholder="Akun admin staging"></div><div class="field"><label for="sv">Isi rahasia</label><input class="input" id="sv" type="password" value="rahasia123"></div></div></div></details>
+      </div>
+      <div class="stack"><h2>5. Prioritas</h2>
+        <div class="rcards">
+          <label class="rcard"><input type="radio" name="prio"><span class="rc-t"><span class="prio" data-level="1"><i></i><i></i><i></i></span>Rendah</span><span class="xs t2">Tidak mengganggu pekerjaan</span></label>
+          <label class="rcard"><input type="radio" name="prio" checked><span class="rc-t"><span class="prio" data-level="2"><i></i><i></i><i></i></span>Sedang</span><span class="xs t2">Mengganggu, ada cara lain</span></label>
+          <label class="rcard"><input type="radio" name="prio"><span class="rc-t"><span class="prio" data-level="3"><i></i><i></i><i></i></span>Tinggi</span><span class="xs t2">Pekerjaan penting terhambat</span></label>
+          <label class="rcard"><input type="radio" name="prio"><span class="rc-t"><i data-lucide="triangle-alert"></i>Darurat</span><span class="xs t2">Production tidak bisa dipakai</span></label>
+        </div>
+      </div>
+      <div class="sticky-actions"><span class="xs t3" style="margin-right:auto;align-self:center">Draf tersimpan 10.42</span><a class="btn btn-ghost" data-go="tiket">Batal</a><a class="btn btn-primary" data-go="terkirim">Kirim laporan</a></div>
+    </div>
+    <div class="stack">
+      <div class="card">
+        <div class="card-h"><i data-lucide="copy"></i><h3>Mungkin sudah dilaporkan</h3></div>
+        <div class="card-b stack">
+          <div class="stack" style="gap:6px"><div class="row"><span class="mono xs t2">PTA-0012</span><span class="badge badge-solid" style="margin-left:auto">Silakan dicek</span></div><span>Tombol simpan error di menu transaksi</span><button class="btn btn-secondary btn-sm"><i data-lucide="hand"></i>Saya juga mengalami ini</button></div>
+          <div class="stack" style="gap:6px;border-top:1px solid var(--border);padding-top:12px"><div class="row"><span class="mono xs t2">PTA-0004</span><span class="badge badge-subtle" style="margin-left:auto">Selesai</span></div><span>Simpan transaksi lambat saat jam ramai</span><span class="xs t3">Ditutup 12 hari lalu</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><i data-lucide="book-open"></i><h3>Artikel bantuan</h3></div>
+        <div class="card-b stack" style="gap:8px"><a class="link">Mengatasi transaksi gagal tersimpan</a><a class="link">Membatalkan transaksi yang salah</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Terkirim ===== -->
+<section class="view" data-view="terkirim">
+  <div class="card empty" style="max-width:520px;width:100%;margin:24px auto">
+    <div class="ic"><i data-lucide="check"></i></div>
+    <h2>Laporan terkirim</h2>
+    <span class="mono" style="font-size:var(--fs-lg)">PTA-0013</span>
+    <p class="t2">Tim Support akan merespons paling lambat 4 jam kerja. Kami kabari lewat email dan notifikasi.</p>
+    <div class="row" style="justify-content:center"><a class="btn btn-primary" data-go="detail" data-state="new">Lihat tiket</a><a class="btn btn-secondary" data-go="buat">Laporkan masalah lain</a></div>
+  </div>
+</section>
+
+<!-- ===== Detail tiket ===== -->
+<section class="view" data-view="detail">
+  <div class="notice quiet xs" style="align-items:center;flex-wrap:wrap"><span class="t2">Prototipe · tampilkan keadaan:</span>
+    <div class="seg" id="stateSeg"><button data-s="new">Diterima</button><button data-s="info">Menunggu jawaban</button><button data-s="approval">Menunggu persetujuan</button><button data-s="uat">Silakan dicek</button><button data-s="done">Selesai</button></div>
+  </div>
+  <div class="page-h">
+    <div class="ttl"><div class="row"><span class="mono t2" id="dNo">PTA-0012</span><span class="badge badge-subtle" id="dType">Bug</span><span class="row" style="gap:4px"><span class="prio" data-level="3"><i></i><i></i><i></i></span><span class="xs t2">Tinggi</span></span><span class="badge badge-outline">Production</span></div><h1 id="dTitle">Tombol simpan error di menu transaksi</h1></div>
+    <div class="actions row"><button class="btn btn-secondary btn-sm"><i data-lucide="bell"></i>Ikuti</button><button class="btn btn-secondary btn-sm btn-icon" aria-label="Lainnya"><i data-lucide="ellipsis"></i></button></div>
+  </div>
+  <div class="stepper" id="stepper"></div>
+  <div class="layout">
+    <div class="stack-lg">
+      <div class="notice attn" data-state-box="info" style="flex-direction:column;gap:8px"><div class="row"><i data-lucide="message-circle"></i><span style="font-weight:500">Tim Support butuh info dari Anda</span></div><p>Data ganda muncul setelah impor file yang mana? Mohon lampirkan file impornya.</p><div class="row can-write"><a class="btn btn-secondary btn-sm" href="#balas">Balas sekarang</a><span class="xs t3">Ditutup otomatis bila tidak ada jawaban dalam 7 hari.</span></div></div>
+
+      <div class="notice attn only-admin" data-state-box="approval" style="flex-direction:column;gap:12px">
+        <div class="row"><i data-lucide="clipboard-check"></i><span style="font-weight:500">Estimasi menunggu persetujuan Anda</span></div>
+        <dl class="dl"><dt class="t3">Lingkup</dt><dd>Kolom NPWP di form dan daftar pelanggan, ikut di ekspor Excel.</dd><dt class="t3">Estimasi</dt><dd>4 jam kerja</dd><dt class="t3">Kuota</dt><dd>Memotong 1 revisi · sisa 2 dari 5 bulan ini</dd></dl>
+        <div class="field"><label for="apn" style="font-weight:400" class="t2">Catatan (wajib bila menolak)</label><input class="input" id="apn" placeholder="Mohon dikerjakan minggu ini"></div>
+        <div class="row"><button class="btn btn-secondary btn-sm"><i data-lucide="check"></i>Setujui</button><button class="btn btn-ghost btn-sm">Tolak</button></div>
+      </div>
+      <div class="notice not-admin" data-state-box="approval"><i data-lucide="hourglass"></i><span>Estimasi sudah dikirim dan menunggu persetujuan Admin PT.</span></div>
+
+      <div class="notice attn" data-state-box="uat" style="flex-direction:column;gap:8px"><div class="row"><i data-lucide="circle-dot"></i><span style="font-weight:500">Silakan dicek: apakah masalahnya sudah beres?</span></div><p class="t2 xs">Perbaikan sudah dipasang di staging. Ditutup otomatis dalam 5 hari bila tidak ada jawaban.</p><div class="row can-write"><button class="btn btn-secondary btn-sm"><i data-lucide="check"></i>Sudah beres</button><button class="btn btn-ghost btn-sm"><i data-lucide="x"></i>Masih bermasalah</button></div></div>
+
+      <div class="notice" data-state-box="done" style="flex-direction:column;gap:10px"><div class="row"><i data-lucide="circle-check"></i><span style="font-weight:500">Tiket selesai</span><span class="xs t3">Ditutup 9 Des 2026 · dikonfirmasi pelapor</span></div><div class="row can-write"><span class="t2">Bagaimana penanganannya?</span><button class="btn btn-secondary btn-sm btn-icon" aria-label="Baik"><i data-lucide="thumbs-up"></i></button><button class="btn btn-secondary btn-sm btn-icon" aria-label="Kurang"><i data-lucide="thumbs-down"></i></button><button class="btn btn-ghost btn-sm" style="margin-left:auto"><i data-lucide="rotate-ccw"></i>Buka kembali</button></div><span class="xs t3">Bisa dibuka kembali sampai 23 Des 2026.</span></div>
+
+      <div class="notice" data-state-box="new"><i data-lucide="inbox"></i><span>Laporan diterima. Tim Support akan merespons paling lambat <b style="font-weight:500">14.40</b>.</span></div>
+
+      <div class="msgs">
+        <div class="msg"><div class="avatar">BS</div><div class="bubble"><div class="meta"><b>Budi Santoso</b>· 9 Des, 10.02</div>Saat klik simpan di menu transaksi muncul error 500. Terjadi sejak pagi di semua kasir.<div class="row" style="margin-top:8px"><span class="chip"><i data-lucide="image"></i>error-simpan.png</span></div></div></div>
+        <div class="sys"><i data-lucide="circle-dashed"></i>Status menjadi Sedang dikerjakan · 10.20</div>
+        <div class="msg"><div class="avatar support"><i data-lucide="headset"></i></div><div class="bubble"><div class="meta"><b>Tim Support</b>· 10.21</div>Terima kasih, sudah kami temukan penyebabnya. Sedang kami perbaiki.</div></div>
+        <div class="msg"><div class="avatar support"><i data-lucide="headset"></i></div><div class="bubble"><div class="meta"><b>Tim Support</b>· 13.40</div>Sudah kami perbaiki dan pasang di staging. Mohon dicek apakah tombol simpan sudah normal.</div></div>
+      </div>
+      <div class="composer can-write" id="balas">
+        <textarea class="textarea" placeholder="Tulis balasan, tempel gambar dengan Ctrl+V"></textarea>
+        <div class="foot"><button class="btn btn-ghost btn-icon btn-sm" aria-label="Lampiran"><i data-lucide="paperclip"></i></button><span style="flex:1"></span><button class="btn btn-primary btn-sm">Kirim</button></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card"><div class="card-h"><h3>Info tiket</h3></div><div class="card-b"><dl class="dl"><dt>Produk</dt><dd>Aplikasi Kasir</dd><dt>Pelapor</dt><dd>Budi Santoso</dd><dt>Dibuat</dt><dd>9 Des 2026, 10.02</dd><dt>Terdampak</dt><dd>3 orang</dd><dt>Rilis</dt><dd class="mono">v1.4.1 (rencana)</dd></dl></div></div>
+      <details class="disclose" open><summary>Laporan awal<i data-lucide="chevron-down" style="margin-left:auto"></i></summary><div class="in"><dl class="dl"><dt>Halaman</dt><dd>Transaksi › Penjualan</dd><dt>Langkah</dt><dd>Isi item, klik simpan</dd><dt>Harapan</dt><dd>Transaksi tersimpan</dd><dt>Terjadi</dt><dd>Error 500</dd><dt>Perangkat</dt><dd>Chrome 131 · Windows</dd></dl></div></details>
+      <div class="card"><div class="card-h"><h3>Lampiran</h3><span class="xs t3" style="margin-left:auto">1</span></div><div class="card-b"><div class="thumbs"><div class="thumb"><div class="img"><i data-lucide="image"></i></div><div class="cap">error-simpan.png</div></div></div></div></div>
+      <div class="card"><div class="card-h"><h3>Pengikut</h3></div><div class="card-b row"><div class="avatar">BS</div><div class="avatar">SR</div><div class="avatar">DW</div><span class="xs t3">Budi, Sari, Dewi</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Produk ===== -->
+<section class="view" data-view="produk">
+  <div class="page-h"><div class="ttl"><h1>Produk</h1><p class="t2">Produk yang dipakai PT Andalan Abadi.</p></div></div>
+  <div class="grid g3">
+    <a class="card card-b stack" style="gap:8px;cursor:pointer" data-go="produk-detail"><div class="row"><span style="font-weight:500">Aplikasi Kasir</span><span class="badge badge-subtle" style="margin-left:auto">Normal</span></div><span class="xs t2 mono">kasir.andalan.co.id</span><span class="xs t3">v1.4.0 · 2 tiket aktif</span></a>
+    <a class="card card-b stack" style="gap:8px;cursor:pointer;box-shadow:inset 2px 0 0 var(--text),var(--shadow-xs)" data-go="produk-detail"><div class="row"><span style="font-weight:500">Website Profil</span><span class="badge badge-solid" style="margin-left:auto">Gangguan</span></div><span class="xs t2 mono">andalan.co.id</span><span class="xs t3">v2.1 · 1 tiket aktif</span></a>
+    <a class="card card-b stack" style="gap:8px;cursor:pointer" data-go="produk-detail"><div class="row"><span style="font-weight:500">Aplikasi HR</span><span class="badge badge-subtle" style="margin-left:auto">Normal</span></div><span class="xs t2 mono">hr.andalan.co.id</span><span class="xs t3">v1.0.2 · 1 tiket aktif</span></a>
+  </div>
+</section>
+
+<section class="view" data-view="produk-detail">
+  <div class="page-h"><div class="ttl"><div class="row"><h1>Aplikasi Kasir</h1><span class="badge badge-subtle">Normal</span></div><p class="t2"><span class="mono">v1.4.0</span> · go-live 3 Mar 2026</p></div><div class="actions can-write"><a class="btn btn-secondary" data-go="buat"><i data-lucide="plus"></i>Laporkan masalah</a></div></div>
+  <div class="stack">
+    <div class="ptabs" id="prodTabs"><button class="ptab" aria-selected="true" data-tab="ring">Ringkasan</button><button class="ptab" data-tab="chg">Changelog</button><button class="ptab" data-tab="bantu">Bantuan</button></div>
+    <div class="ptab-panel on stack" data-panel="ring">
+      <div class="grid g2">
+        <div class="card"><div class="card-h"><h3>Alamat</h3></div><div class="card-b"><dl class="dl"><dt>Production</dt><dd class="mono">kasir.andalan.co.id <i data-lucide="external-link"></i></dd><dt>Staging</dt><dd class="mono">staging-kasir.andalan.co.id</dd></dl></div></div>
+        <div class="card"><div class="card-h"><h3>Pengumuman</h3></div><div class="card-b stack" style="gap:8px"><div class="row"><i data-lucide="calendar-clock"></i><span style="flex:1">Maintenance terjadwal</span><span class="xs t3">Sab 13 Des, 22.00–23.00</span></div><p class="xs t2">Aplikasi tidak bisa diakses selama pemeliharaan server.</p></div></div>
+      </div>
+      <div class="card"><div class="card-h"><h3>Tiket aktif</h3></div><a class="lrow" data-go="detail" data-state="uat"><span class="mono xs t2">PTA-0012</span><span class="grow">Tombol simpan error di menu transaksi</span><span class="badge badge-solid">Silakan dicek</span></a><a class="lrow" data-go="detail" data-state="approval"><span class="mono xs t2">PTA-0011</span><span class="grow">Tambah kolom NPWP di data pelanggan</span><span class="badge badge-solid">Menunggu persetujuan</span></a></div>
+    </div>
+    <div class="ptab-panel stack" data-panel="chg">
+      <div class="card card-b timeline">
+        <div class="tl"><span class="dot"></span><div class="stack" style="gap:4px"><div class="row"><span class="badge badge-outline mono">v1.4.0</span><span class="xs t3">Dipasang 2 Des 2026</span></div><p>Laporan penjualan per kasir, perbaikan pembulatan harga.</p><a class="xs link" data-go="detail" data-state="done">PTA-0007 Pembulatan harga salah di struk</a></div></div>
+        <div class="tl"><span class="dot"></span><div class="stack" style="gap:4px"><div class="row"><span class="badge badge-outline mono">v1.3.2</span><span class="xs t3">Dipasang 14 Nov 2026</span></div><p>Perbaikan cetak struk di printer 58 mm.</p></div></div>
+        <div class="tl"><span class="dot"></span><div class="stack" style="gap:4px"><div class="row"><span class="badge badge-outline mono">v1.3.0</span><span class="xs t3">Dipasang 1 Okt 2026</span></div><p>Diskon per item dan ekspor Excel.</p></div></div>
+      </div>
+    </div>
+    <div class="ptab-panel stack" data-panel="bantu">
+      <div class="card"><a class="lrow"><i data-lucide="book-open"></i><span class="grow">Mengatasi transaksi gagal tersimpan</span></a><a class="lrow"><i data-lucide="book-open"></i><span class="grow">Membatalkan transaksi yang salah</span></a><a class="lrow"><i data-lucide="book-open"></i><span class="grow">Mengekspor laporan bulanan</span></a></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Pengguna ===== -->
+<section class="view" data-view="pengguna">
+  <div class="page-h"><div class="ttl"><h1>Pengguna</h1><p class="t2">7 dari 10 akun terpakai · 2 dari 2 admin</p></div><div class="actions"><button class="btn btn-primary" id="inviteBtn"><i data-lucide="user-plus"></i>Undang pengguna</button></div></div>
+  <div class="card" style="overflow:hidden">
+    <div class="tbl-wrap" style="overflow-x:auto"><table class="tbl">
+      <thead><tr><th>Nama</th><th>Peran</th><th>Akses produk</th><th>Status</th><th>Login terakhir</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><div class="row" style="flex-wrap:nowrap"><div class="avatar">BS</div><div><div>Budi Santoso</div><div class="xs t3">budi@andalan.co.id</div></div></div></td><td>Admin</td><td class="t2">Semua produk</td><td><span class="badge badge-subtle">Aktif</span></td><td class="t2">Hari ini</td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="Menu"><i data-lucide="ellipsis"></i></button></td></tr>
+        <tr><td><div class="row" style="flex-wrap:nowrap"><div class="avatar">SR</div><div><div>Sari Rahma</div><div class="xs t3">sari@andalan.co.id</div></div></div></td><td>Admin</td><td class="t2">Semua produk</td><td><span class="badge badge-subtle">Aktif</span></td><td class="t2">Kemarin</td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="Menu"><i data-lucide="ellipsis"></i></button></td></tr>
+        <tr><td><div class="row" style="flex-wrap:nowrap"><div class="avatar">DW</div><div><div>Dewi Wulan</div><div class="xs t3">dewi@andalan.co.id</div></div></div></td><td>Anggota</td><td class="t2">Aplikasi HR</td><td><span class="badge badge-subtle">Aktif</span></td><td class="t2">3 hari lalu</td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="Menu"><i data-lucide="ellipsis"></i></button></td></tr>
+        <tr><td><div class="row" style="flex-wrap:nowrap"><div class="avatar">RH</div><div><div>Rudi Hartono</div><div class="xs t3">rudi@andalan.co.id</div></div></div></td><td>Anggota</td><td class="t2">Kasir, Website</td><td><span class="badge badge-outline">Diundang</span></td><td class="t3">—</td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="Menu"><i data-lucide="ellipsis"></i></button></td></tr>
+        <tr><td><div class="row" style="flex-wrap:nowrap"><div class="avatar">AN</div><div><div>Agus Nugroho</div><div class="xs t3">agus@andalan.co.id</div></div></div></td><td>Pemantau</td><td class="t2">Semua produk</td><td><span class="badge badge-muted">Nonaktif</span></td><td class="t2">2 bulan lalu</td><td><button class="btn btn-ghost btn-icon btn-sm" aria-label="Menu"><i data-lucide="ellipsis"></i></button></td></tr>
+      </tbody>
+    </table></div>
+    <div class="tcards">
+      <div class="lrow"><div class="avatar">BS</div><div class="grow"><div>Budi Santoso</div><div class="xs t3">Admin · Semua produk</div></div><span class="badge badge-subtle">Aktif</span></div>
+      <div class="lrow"><div class="avatar">DW</div><div class="grow"><div>Dewi Wulan</div><div class="xs t3">Anggota · Aplikasi HR</div></div><span class="badge badge-subtle">Aktif</span></div>
+      <div class="lrow"><div class="avatar">RH</div><div class="grow"><div>Rudi Hartono</div><div class="xs t3">Anggota · Kasir, Website</div></div><span class="badge badge-outline">Diundang</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Kontrak ===== -->
+<section class="view" data-view="kontrak">
+  <div class="page-h"><div class="ttl"><h1>Kontrak</h1><p class="t2">Masa layanan, kuota, dan target respons per produk.</p></div></div>
+  <div class="grid g2">
+    <div class="card">
+      <div class="card-h"><h3>Aplikasi Kasir</h3><span class="badge badge-outline" style="margin-left:auto">Maintenance</span></div>
+      <div class="card-b stack">
+        <dl class="dl"><dt>Periode</dt><dd>1 Jun 2026 – 31 Mei 2027 · sisa 173 hari</dd><dt>Mode revisi</dt><dd>Kuota, 5 revisi per bulan</dd></dl>
+        <div class="stack" style="gap:6px"><div class="row"><span>Revisi Desember</span><span class="xs t2" style="margin-left:auto">3 dari 5</span></div><div class="meter"><i style="width:60%"></i></div></div>
+        <table class="tbl" style="border:1px solid var(--border);border-radius:var(--radius-md)"><thead><tr><th>Prioritas</th><th>Respons pertama</th><th>Selesai</th></tr></thead><tbody><tr><td>Darurat</td><td>1 jam (24 jam)</td><td>8 jam</td></tr><tr><td>Tinggi</td><td>4 jam kerja</td><td>2 hari kerja</td></tr><tr><td>Sedang</td><td>1 hari kerja</td><td>5 hari kerja</td></tr><tr><td>Rendah</td><td>2 hari kerja</td><td>10 hari kerja</td></tr></tbody></table>
+        <span class="xs t3">Jam kerja Senin–Jumat 08.00–17.00 WIB, kecuali libur nasional.</span>
+        <details class="disclose"><summary>Riwayat kontrak<i data-lucide="chevron-down" style="margin-left:auto"></i></summary><div class="in xs t2">Garansi · 3 Mar 2026 – 31 Mei 2026</div></details>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Aplikasi HR</h3><span class="badge badge-outline" style="margin-left:auto">Garansi</span></div>
+      <div class="card-b stack">
+        <dl class="dl"><dt>Periode</dt><dd>15 Okt 2026 – 15 Jan 2027 · sisa 37 hari</dd><dt>Mode revisi</dt><dd>Kuota, 10 jam per bulan</dd></dl>
+        <div class="stack" style="gap:6px"><div class="row"><span>Jam revisi Desember</span><span class="xs t2" style="margin-left:auto">2 dari 10 jam</span></div><div class="meter"><i style="width:20%"></i></div></div>
+        <div class="notice quiet xs"><i data-lucide="calendar-clock"></i><span>Garansi berakhir 15 Jan 2027. Hubungi kami untuk kontrak maintenance.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Profil ===== -->
+<section class="view" data-view="profil">
+  <div class="page-h"><div class="ttl"><h1>Profil</h1><p class="t2">Akun dan preferensi Anda.</p></div></div>
+  <div class="grid g2">
+    <div class="card"><div class="card-h"><h3>Akun</h3></div><div class="card-b stack">
+      <div class="row"><div class="avatar" style="width:40px;height:40px;font-size:13px">BS</div><div><div>Budi Santoso</div><div class="xs t3">budi@andalan.co.id · masuk dengan Google</div></div></div>
+      <div class="field"><label for="pn">Nama</label><input class="input" id="pn" value="Budi Santoso"></div>
+      <div class="grid g2"><div class="field"><label for="pl">Bahasa</label><select class="select" id="pl"><option>Indonesia</option><option>English</option></select></div><div class="field"><label for="pz">Zona waktu</label><select class="select" id="pz"><option>WIB (Asia/Jakarta)</option><option>WITA (Asia/Makassar)</option><option>WIT (Asia/Jayapura)</option></select></div></div>
+      <div class="row"><button class="btn btn-primary btn-sm">Simpan</button></div>
+    </div></div>
+    <div class="card"><div class="card-h"><h3>Perangkat push</h3></div><div class="card-b stack">
+      <div class="row"><i data-lucide="monitor"></i><span style="flex:1">Chrome · Windows</span><span class="xs t3">Perangkat ini</span></div>
+      <div class="row"><i data-lucide="smartphone"></i><span style="flex:1">Chrome · Android</span><button class="btn btn-ghost btn-sm">Hapus</button></div>
+      <div class="row" style="border-top:1px solid var(--border);padding-top:12px"><button class="btn btn-secondary btn-sm"><i data-lucide="log-out"></i>Keluar dari semua perangkat</button></div>
+    </div></div>
+  </div>
+  <div class="card" style="overflow:hidden"><div class="card-h"><h3>Notifikasi</h3></div>
+    <div style="overflow-x:auto"><table class="tbl matrix">
+      <thead><tr><th>Kejadian</th><th>Email</th><th>Aplikasi</th><th>Push</th></tr></thead>
+      <tbody>
+        <tr><td>Balasan baru di tiket saya</td><td><label class="check"><input type="checkbox" checked></label></td><td><label class="check"><input type="checkbox" checked></label></td><td><label class="check"><input type="checkbox" checked></label></td></tr>
+        <tr><td>Status tiket berubah</td><td><label class="check"><input type="checkbox"></label></td><td><label class="check"><input type="checkbox" checked></label></td><td><label class="check"><input type="checkbox" checked></label></td></tr>
+        <tr class="only-admin"><td>Butuh persetujuan <span class="badge badge-subtle">wajib</span></td><td><label class="check"><input type="checkbox" checked disabled></label></td><td><label class="check"><input type="checkbox" checked disabled></label></td><td><label class="check"><input type="checkbox" checked></label></td></tr>
+        <tr><td>Pengumuman produk</td><td><label class="check"><input type="checkbox" checked></label></td><td><label class="check"><input type="checkbox" checked></label></td><td><label class="check"><input type="checkbox"></label></td></tr>
+        <tr class="only-admin"><td>Ringkasan mingguan</td><td><label class="check"><input type="checkbox" checked></label></td><td class="t3">—</td><td class="t3">—</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Dialog undang -->
+<div class="modal" id="inviteModal" role="dialog" aria-labelledby="invT">
+  <div class="dialog" style="max-width:460px">
+    <div class="b">
+      <h2 id="invT">Undang pengguna</h2>
+      <div class="grid g2"><div class="field"><label for="in">Nama</label><input class="input" id="in" placeholder="Rina Putri"></div><div class="field"><label for="ie">Email</label><input class="input" id="ie" placeholder="rina@andalan.co.id"><span class="help">Harus berakhiran @andalan.co.id</span></div></div>
+      <div class="field"><label>Peran</label><div class="rcards"><label class="rcard"><input type="radio" name="peran" checked><span class="rc-t">Anggota</span><span class="xs t2">Buat dan ikuti tiket</span></label><label class="rcard"><input type="radio" name="peran"><span class="rc-t">Pemantau</span><span class="xs t2">Hanya melihat</span></label></div><span class="help">Slot admin penuh (2 dari 2).</span></div>
+      <div class="field"><label>Akses produk</label><div class="stack" style="gap:8px"><label class="check"><input type="checkbox" checked>Aplikasi Kasir</label><label class="check"><input type="checkbox">Website Profil</label><label class="check"><input type="checkbox">Aplikasi HR</label></div></div>
+    </div>
+    <div class="f"><button class="btn btn-secondary" data-close>Batal</button><button class="btn btn-primary" data-close>Kirim undangan</button></div>
+  </div>
+</div>
+
+<!-- Kontrol prototipe -->
+<div class="raised proto">
+  <span class="xs t3">Peran</span>
+  <div class="seg" id="roleSeg"><button data-r="admin" aria-pressed="true">Admin</button><button data-r="member">Anggota</button><button data-r="viewer">Pemantau</button></div>
+  <button class="btn btn-ghost btn-sm" data-go="masuk"><i data-lucide="log-in"></i>Layar masuk</button>
+</div>
+
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>
+(function(){
+  var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  var shell=document.getElementById('shell'),body=document.body;
+  var mqMobile=matchMedia('(max-width:767px)'),mqTablet=matchMedia('(max-width:1279px)');
+  var theme=store.get('pt-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  var collapsed=store.get('pt-collapsed');if(collapsed===null)collapsed=mqTablet.matches?'true':'false';
+  var role='admin',dstate='uat';
+  var crumbs={beranda:['Beranda'],tiket:['Tiket'],buat:['Tiket','Laporkan masalah'],terkirim:['Tiket','Laporan terkirim'],detail:['Tiket','PTA-0012'],produk:['Produk'],'produk-detail':['Produk','Aplikasi Kasir'],pengguna:['Pengguna'],kontrak:['Kontrak'],profil:['Profil']};
+  var navOf={buat:'tiket',terkirim:'tiket',detail:'tiket','produk-detail':'produk'};
+  var tickets={new:['PTA-0013','Bug','Tombol simpan tidak merespons'],info:['PTA-0009','Bug','Data karyawan ganda setelah impor'],approval:['PTA-0011','Revisi','Tambah kolom NPWP di data pelanggan'],uat:['PTA-0012','Bug','Tombol simpan error di menu transaksi'],done:['PTA-0008','Pertanyaan','Cara ekspor laporan bulanan']};
+  var steps=[['Diterima','new'],['Dikerjakan','work'],['Silakan dicek','uat'],['Selesai','done']];
+  var stepIdx={new:0,info:0,approval:0,uat:2,done:3};
+  var roleNames={admin:'Admin Klien',member:'Anggota',viewer:'Pemantau'};
+
+  function icons(){if(window.lucide)lucide.createIcons()}
+  function render(){
+    document.documentElement.setAttribute('data-theme',theme);
+    shell.setAttribute('data-collapsed',collapsed);
+    body.setAttribute('data-role',role);
+    document.getElementById('roleLabel').textContent=roleNames[role];
+    document.getElementById('themeBtn').innerHTML='<i data-lucide="'+(theme==='dark'?'sun':'moon')+'"></i>';
+    document.getElementById('collapseBtn').innerHTML='<i data-lucide="'+(collapsed==='true'?'panel-left-open':'panel-left-close')+'"></i><span class="hide-collapsed">Ciutkan</span>';
+    icons();
+  }
+  function renderDetail(){
+    var t=tickets[dstate];
+    document.getElementById('dNo').textContent=t[0];document.getElementById('dType').textContent=t[1];document.getElementById('dTitle').textContent=t[2];
+    crumbs.detail=['Tiket',t[0]];
+    document.querySelectorAll('[data-state-box]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-state-box')===dstate)});
+    document.querySelectorAll('#stateSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.s===dstate)});
+    var label={info:'Menunggu jawaban Anda',approval:'Menunggu persetujuan'}[dstate];
+    var i=stepIdx[dstate],h='';
+    steps.forEach(function(s,k){
+      var cls=k<i?'done':(k===i?'now':'');var ic=k<i?'circle-check':(k===i?'circle-dot':'circle');
+      var name=(k===i&&label)?label:s[0];
+      if(k===3&&dstate==='done'){cls='now';ic='circle-check'}
+      h+=(k?'<div class="ln '+(k<=i?'done':'')+'"></div>':'')+'<div class="s '+cls+'"><i data-lucide="'+ic+'"></i><span>'+name+'</span></div>';
+    });
+    document.getElementById('stepper').innerHTML=h;
+  }
+  function go(view){
+    if(view==='masuk'){body.classList.add('login');icons();return}
+    body.classList.remove('login');
+    if(!crumbs[view])view='beranda';
+    if((view==='pengguna'||view==='kontrak')&&role!=='admin')view='beranda';
+    document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('on',v.dataset.view===view)});
+    var nav=navOf[view]||view;
+    document.querySelectorAll('[data-nav]').forEach(function(n){n.toggleAttribute('aria-current',n.dataset.nav===nav);if(n.dataset.nav===nav)n.setAttribute('aria-current','page')});
+    if(view==='detail')renderDetail();
+    var c=crumbs[view],h='';c.forEach(function(x,k){h+=(k?'<span class="hide-sm">/</span>':'')+(k===c.length-1?'<b>'+x+'</b>':'<span class="hide-sm">'+x+'</span>')});
+    document.getElementById('crumb').innerHTML=h;
+    shell.setAttribute('data-open','false');
+    window.scrollTo(0,0);icons();
+  }
+  function route(){go((location.hash||'#beranda').slice(1))}
+  window.addEventListener('hashchange',route);
+
+  document.addEventListener('click',function(e){
+    var el=e.target.closest('[data-go],[data-nav]');
+    if(el){e.preventDefault();if(el.dataset.state)dstate=el.dataset.state;var v=el.dataset.go||el.dataset.nav;if(location.hash==='#'+v)go(v);else location.hash=v;return}
+    var sb=e.target.closest('#stateSeg button');if(sb){dstate=sb.dataset.s;renderDetail();icons();return}
+    var rb=e.target.closest('#roleSeg button');if(rb){role=rb.dataset.r;document.querySelectorAll('#roleSeg button').forEach(function(b){b.setAttribute('aria-pressed',b===rb)});render();route();return}
+    var pt=e.target.closest('#prodTabs .ptab');if(pt){document.querySelectorAll('#prodTabs .ptab').forEach(function(b){b.setAttribute('aria-selected',b===pt)});document.querySelectorAll('[data-panel]').forEach(function(p){p.classList.toggle('on',p.dataset.panel===pt.dataset.tab)});return}
+    if(e.target.closest('#inviteBtn')){document.getElementById('inviteModal').classList.add('on');return}
+    if(e.target.closest('[data-close]')||e.target.id==='inviteModal'){document.getElementById('inviteModal').classList.remove('on');return}
+    var sg=e.target.closest('.seg button');if(sg&&!sg.closest('#stateSeg,#roleSeg')){sg.parentNode.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',b===sg)});return}
+    var tb=e.target.closest('.ptabs:not(#prodTabs) .ptab');if(tb){tb.parentNode.querySelectorAll('.ptab').forEach(function(b){b.setAttribute('aria-selected',b===tb)});return}
+  });
+  document.querySelectorAll('input[name="jenis"]').forEach(function(r){r.addEventListener('change',function(){
+    var v=document.querySelector('input[name="jenis"]:checked').value;
+    document.getElementById('estNote').style.display=(v==='revisi'||v==='fitur')?'flex':'none';
+    document.getElementById('bugFields').style.display=v==='bug'?'flex':'none';
+  })});
+  document.getElementById('magicBtn').onclick=function(){document.getElementById('magicSent').style.display='flex'};
+  document.getElementById('menuBtn').onclick=function(){
+    if(mqMobile.matches)shell.setAttribute('data-open',shell.getAttribute('data-open')==='true'?'false':'true');
+    else{collapsed=collapsed==='true'?'false':'true';store.set('pt-collapsed',collapsed);render()}
+  };
+  document.getElementById('collapseBtn').onclick=function(){if(mqMobile.matches)shell.setAttribute('data-open','false');else{collapsed=collapsed==='true'?'false':'true';store.set('pt-collapsed',collapsed);render()}};
+  document.getElementById('overlay').onclick=function(){shell.setAttribute('data-open','false')};
+  document.getElementById('themeBtn').onclick=function(){theme=theme==='dark'?'light':'dark';store.set('pt-theme',theme);render()};
+  render();route();
+})();
+</script>
+</body>
+</html>
