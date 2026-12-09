@@ -18,11 +18,17 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
+// Module adalah sekumpulan rute yang dipasang ke aplikasi (auth, tiket, ...).
+type Module interface {
+	Mount(app *fiber.App)
+}
+
 type Deps struct {
 	DB        Pinger
 	Log       *slog.Logger
 	WebOrigin string
 	Version   string
+	Modules   []Module
 }
 
 // ErrorBody adalah bentuk standar respons error API.
@@ -52,6 +58,9 @@ func New(d Deps) *fiber.App {
 	}))
 
 	app.Get("/health", health(d))
+	for _, m := range d.Modules {
+		m.Mount(app)
+	}
 
 	app.Use(func(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "Alamat tidak ditemukan")

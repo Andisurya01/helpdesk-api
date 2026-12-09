@@ -19,6 +19,10 @@ type Config struct {
 	WebOrigin   string // origin helpdesk-web, untuk CORS dan redirect setelah login
 
 	SessionTTL time.Duration
+	// CookieDomain kosong = cookie hanya untuk host API (cukup untuk lokal: cookie localhost berlaku di semua port).
+	CookieDomain string
+	// DevLogin membuka /auth/dev/login (masuk tanpa Google). Hanya bisa aktif di development.
+	DevLogin bool
 
 	EmailDriver string // log | smtp
 	SMTPHost    string
@@ -57,6 +61,8 @@ func Load() (Config, error) {
 		GoogleRedirectURL:  get("GOOGLE_REDIRECT_URL", "http://localhost:8095/auth/google/callback"),
 		StorageDir:         get("STORAGE_DIR", "storage"),
 		EncryptionKey:      os.Getenv("ENCRYPTION_KEY"),
+		CookieDomain:       os.Getenv("COOKIE_DOMAIN"),
+		DevLogin:           os.Getenv("DEV_LOGIN") == "true",
 	}
 
 	var errs []error
@@ -89,6 +95,12 @@ func Load() (Config, error) {
 		}
 	default:
 		errs = append(errs, fmt.Errorf("EMAIL_DRIVER tidak dikenal: %q", c.EmailDriver))
+	}
+	if c.DevLogin && c.AppEnv != "development" {
+		errs = append(errs, errors.New("DEV_LOGIN=true hanya boleh di APP_ENV=development"))
+	}
+	if c.IsProduction() && (c.GoogleClientID == "" || c.GoogleClientSecret == "") {
+		errs = append(errs, errors.New("GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET wajib diisi di production"))
 	}
 	if c.IsProduction() && c.EncryptionKey == "" {
 		errs = append(errs, errors.New("ENCRYPTION_KEY wajib diisi di production"))

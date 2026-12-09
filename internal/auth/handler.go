@@ -1,0 +1,243 @@
+package auth
+
+import (
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/url"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
+	"golang.org/x/oauth2"
+)
+
+const (
+	SessionCookie = "hd_session"
+	oauthCookie   = "hd_oauth"
+	localsKey     = "auth.session"
+)
+
+type Handler struct {
+	Service   *Service
+	Provider  IdentityProvider
+	Log       *slog.Logger
+	WebOrigin string
+	// CookieDomain kosong = hanya host API. Di production diisi domain induk (mis. .contoh.id)
+	// supaya server Next.js di subdomain lain ikut menerima cookie sesi.
+	CookieDomain string
+	CookieSecure bool
+	// DevLogin membuka /auth/dev/login (masuk tanpa Google). Hanya untuk APP_ENV=development.
+	DevLogin bool
+}
+
+// Mount memasang rute /auth/* dan pemeriksa Origin untuk semua request yang mengubah data.
+func (h *Handler) Mount(app *fiber.App) {
+	app.Use(h.originGuard)
+
+	g := app.Group("/auth", limiter.New(limiter.Config{
+		Max:        30,
+		Expiration: time.Minute,
+		LimitReached: func(c *fiber.Ctx) error {
+			return fiber.NewError(fiber.StatusTooManyRequests, "Terlalu banyak percobaan, coba lagi sebentar lagi")
+		},
+	}))
+	g.Get("/google/login", h.googleLogin)
+	g.Get("/google/callback", h.googleCallback)
+	g.Post("/logout", h.logout)
+	g.Get("/me", h.RequireSession, h.me)
+	if h.DevLogin {
+		g.Get("/dev/login", h.devLogin)
+	}
+}
+
+// ---------- login Google ----------
+
+type oauthState struct {
+	State    string `json:"s"`
+	Nonce    string `json:"n"`
+	Verifier string `json:"v"`
+	Next     string `json:"x"`
+}
+
+func (h *Handler) googleLogin(c *fiber.Ctx) error {
+	if !h.Provider.Configured() {
+		return h.toLogin(c, "google_not_configured")
+	}
+	st := oauthState{State: NewToken(), Nonce: NewToken(), Verifier: oauth2.GenerateVerifier(), Next: SafeNext(c.Query("next"))}
+	authURL, err := h.Provider.AuthCodeURL(c.UserContext(), st.State, st.Nonce, st.Verifier)
+	if err != nil {
+		h.Log.Error("login google: gagal menyiapkan", "err", err)
+		return h.toLogin(c, "failed")
+	}
+	raw, _ := json.Marshal(st)
+	c.Cookie(&fiber.Cookie{
+		Name:     oauthCookie,
+		Value:    base64.RawURLEncoding.EncodeToString(raw),
+		Path:     "/auth/google",
+		MaxAge:   600,
+		HTTPOnly: true,
+		Secure:   h.CookieSecure,
+		SameSite: fiber.CookieSameSiteLaxMode,
+	})
+	return c.Redirect(authURL, fiber.StatusFound)
+}
+
+func (h *Handler) googleCallback(c *fiber.Ctx) error {
+	st, ok := readOAuthState(c.Cookies(oauthCookie))
+	c.Cookie(&fiber.Cookie{Name: oauthCookie, Path: "/auth/google", MaxAge: -1, Expires: time.Unix(0, 0), HTTPOnly: true, Secure: h.CookieSecure})
+	if c.Query("error") != "" {
+		return h.toLogin(c, "cancelled")
+	}
+	if !ok || subtle.ConstantTimeCompare([]byte(st.State), []byte(c.Query("state"))) != 1 {
+		return h.toLogin(c, "state")
+	}
+	id, err := h.Provider.Exchange(c.UserContext(), c.Query("code"), st.Verifier, st.Nonce)
+	if err != nil {
+		h.Log.Warn("login google: verifikasi gagal", "err", err)
+		return h.toLogin(c, "failed")
+	}
+	return h.finishLogin(c, id, "google", st.Next)
+}
+
+func readOAuthState(v string) (oauthState, bool) {
+	var st oauthState
+	raw, err := base64.RawURLEncoding.DecodeString(v)
+	if err != nil || json.Unmarshal(raw, &st) != nil || st.State == "" {
+		return oauthState{}, false
+	}
+	return st, true
+}
+
+// devLogin: masuk sebagai user terdaftar tanpa Google, untuk mencoba aplikasi secara lokal.
+func (h *Handler) devLogin(c *fiber.Ctx) error {
+	id := Identity{Email: c.Query("email"), EmailVerified: true}
+	return h.finishLogin(c, id, "dev", SafeNext(c.Query("next")))
+}
+
+func (h *Handler) finishLogin(c *fiber.Ctx, id Identity, method, next string) error {
+	res, err := h.Service.Login(c.UserContext(), id, LoginMeta{IP: c.IP(), UserAgent: c.Get(fiber.HeaderUserAgent), Method: method})
+	if err != nil {
+		var le *LoginError
+		if errors.As(err, &le) {
+			return h.toLogin(c, le.Code)
+		}
+		h.Log.Error("login: gagal", "err", err)
+		return h.toLogin(c, "failed")
+	}
+	h.setSessionCookie(c, res.Token, h.Service.SessionTTL)
+	if next == "" {
+		next = DefaultHome(res.User.UserType)
+	}
+	return c.Redirect(h.WebOrigin+next, fiber.StatusFound)
+}
+
+func (h *Handler) toLogin(c *fiber.Ctx, code string) error {
+	return c.Redirect(h.WebOrigin+"/masuk?error="+url.QueryEscape(code), fiber.StatusFound)
+}
+
+// ---------- sesi ----------
+
+func (h *Handler) setSessionCookie(c *fiber.Ctx, token string, ttl time.Duration) {
+	c.Cookie(&fiber.Cookie{
+		Name:     SessionCookie,
+		Value:    token,
+		Path:     "/",
+		Domain:   h.CookieDomain,
+		MaxAge:   int(ttl.Seconds()),
+		HTTPOnly: true,
+		Secure:   h.CookieSecure,
+		SameSite: fiber.CookieSameSiteLaxMode,
+	})
+}
+
+func (h *Handler) clearSessionCookie(c *fiber.Ctx) {
+	c.Cookie(&fiber.Cookie{
+		Name: SessionCookie, Path: "/", Domain: h.CookieDomain, MaxAge: -1, Expires: time.Unix(0, 0),
+		HTTPOnly: true, Secure: h.CookieSecure, SameSite: fiber.CookieSameSiteLaxMode,
+	})
+}
+
+// RequireSession menolak request tanpa sesi yang sah (401) dan menyimpan identitasnya untuk handler berikutnya.
+func (h *Handler) RequireSession(c *fiber.Ctx) error {
+	token := c.Cookies(SessionCookie)
+	if token == "" {
+		return fiber.NewError(fiber.StatusUnauthorized, "Silakan masuk terlebih dahulu")
+	}
+	su, err := h.Service.Store.SessionByToken(c.UserContext(), HashToken(token))
+	if err != nil {
+		return err
+	}
+	if su == nil {
+		h.clearSessionCookie(c)
+		return fiber.NewError(fiber.StatusUnauthorized, "Sesi berakhir, silakan masuk kembali")
+	}
+	if err := h.Service.Store.TouchSession(c.UserContext(), su.SessionID); err != nil {
+		h.Log.Warn("sesi: gagal mencatat aktivitas", "err", err)
+	}
+	c.Locals(localsKey, su)
+	return c.Next()
+}
+
+// Current mengembalikan user yang sedang login. Hanya dipanggil di rute yang memakai RequireSession.
+func Current(c *fiber.Ctx) *SessionUser {
+	su, _ := c.Locals(localsKey).(*SessionUser)
+	return su
+}
+
+type meResponse struct {
+	User         *SessionUser `json:"user"`
+	Organization *meOrg       `json:"organization"`
+}
+
+type meOrg struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+func (h *Handler) me(c *fiber.Ctx) error {
+	su := Current(c)
+	res := meResponse{User: su}
+	if su.OrgID != nil {
+		res.Organization = &meOrg{ID: *su.OrgID, Code: deref(su.OrgCode), Name: deref(su.OrgName)}
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.JSON(res)
+}
+
+func (h *Handler) logout(c *fiber.Ctx) error {
+	if token := c.Cookies(SessionCookie); token != "" {
+		userID, err := h.Service.Store.RevokeSession(c.UserContext(), HashToken(token))
+		if err != nil {
+			return err
+		}
+		if userID != nil {
+			_ = h.Service.Store.Audit(c.UserContext(), AuditEntry{ActorID: userID, Action: "auth.logout", IP: c.IP()})
+		}
+	}
+	h.clearSessionCookie(c)
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// originGuard: request yang mengubah data (POST/PUT/PATCH/DELETE) harus datang dari aplikasi web kita.
+// Bersama cookie SameSite=Lax, ini menutup CSRF.
+func (h *Handler) originGuard(c *fiber.Ctx) error {
+	switch c.Method() {
+	case fiber.MethodGet, fiber.MethodHead, fiber.MethodOptions:
+		return c.Next()
+	}
+	if c.Get(fiber.HeaderOrigin) != h.WebOrigin {
+		return fiber.NewError(fiber.StatusForbidden, "Asal permintaan tidak diizinkan")
+	}
+	return c.Next()
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
