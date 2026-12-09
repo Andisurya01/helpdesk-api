@@ -134,15 +134,17 @@ type OrgSummary struct {
 
 type OrgDetail struct {
 	OrgSummary
-	Address             *string         `json:"address"`
-	Email               *string         `json:"email"`
-	Phone               *string         `json:"phone"`
-	Notes               *string         `json:"notes"`
-	AllowedEmailDomains []string        `json:"allowedEmailDomains"`
-	CodeLocked          bool            `json:"codeLocked"`
-	ClientProducts      []ClientProduct `json:"clientProducts"`
-	Users               []OrgUser       `json:"users"`
-	AvailableProducts   []ProductOption `json:"availableProducts"`
+	Address             *string           `json:"address"`
+	Email               *string           `json:"email"`
+	Phone               *string           `json:"phone"`
+	Notes               *string           `json:"notes"`
+	AllowedEmailDomains []string          `json:"allowedEmailDomains"`
+	CodeLocked          bool              `json:"codeLocked"`
+	ClientProducts      []ClientProduct   `json:"clientProducts"`
+	Users               []OrgUser         `json:"users"`
+	AvailableProducts   []ProductOption   `json:"availableProducts"`
+	DeveloperAccess     []AccessGrant     `json:"developerAccess"`
+	Developers          []DeveloperOption `json:"developers"`
 }
 
 // ---------- Produk Klien ----------

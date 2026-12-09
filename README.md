@@ -13,7 +13,7 @@ internal/auth/      login Google (OIDC + PKCE), sesi di database, /auth/me, logo
 internal/config/    membaca .env dan memvalidasi konfigurasi
 internal/db/        koneksi pool PostgreSQL + tes integrasi aturan skema
 internal/server/    Fiber: middleware, format error standar, rute
-internal/master/    data induk (Super Admin): PT, produk, Produk Klien, akun klien + aturannya
+internal/master/    data induk (Super Admin): PT, produk, Produk Klien, akun klien, tim internal, akses developer
 internal/ticket/    modul tiket: buat, daftar, detail, percakapan, alur status, assign
 sql/migrations/     skema database (00001–00006), sumber yang sama untuk sqlc
 sql/queries/        query sqlc per modul

@@ -24,6 +24,11 @@ type Store interface {
 	ListProducts(ctx context.Context) ([]Product, error)
 	CreateProduct(ctx context.Context, actorID string, in ProductInput) (string, error)
 	UpdateProduct(ctx context.Context, actorID, id string, in ProductInput) error
+	ListTeam(ctx context.Context, actorID string) ([]TeamMember, error)
+	CreateTeamMember(ctx context.Context, actorID string, in TeamInput) (string, error)
+	UpdateTeamMember(ctx context.Context, actorID, id string, in TeamInput) error
+	GrantAccess(ctx context.Context, actorID string, in AccessInput) error
+	RevokeAccess(ctx context.Context, actorID, id string) error
 }
 
 type DBTX interface {
@@ -157,6 +162,12 @@ func (s PgStore) GetOrg(ctx context.Context, id string) (*OrgDetail, error) {
 		return p, err
 	})
 	if err != nil {
+		return nil, err
+	}
+	if d.DeveloperAccess, err = listGrants(ctx, s.DB, `o.id = $1`, id); err != nil {
+		return nil, err
+	}
+	if d.Developers, err = listDevelopers(ctx, s.DB); err != nil {
 		return nil, err
 	}
 	return &d, nil

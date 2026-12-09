@@ -28,6 +28,11 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Get("/products", h.listProducts)
 	g.Post("/products", h.createProduct)
 	g.Put("/products/:id", h.updateProduct)
+	g.Get("/team", h.listTeam)
+	g.Post("/team", h.createTeamMember)
+	g.Put("/team/:id", h.updateTeamMember)
+	g.Post("/access", h.grantAccess)
+	g.Delete("/access/:id", h.revokeAccess)
 }
 
 func (h *Handler) requireSuperAdmin(c *fiber.Ctx) error {
@@ -142,6 +147,46 @@ func (h *Handler) updateProduct(c *fiber.Ctx) error {
 		return err
 	}
 	return done(c, h.Store.UpdateProduct(c.UserContext(), h.actorID(c), c.Params("id"), in))
+}
+
+func (h *Handler) listTeam(c *fiber.Ctx) error {
+	res, err := h.Store.ListTeam(c.UserContext(), h.actorID(c))
+	if err != nil {
+		return fail(c, err)
+	}
+	return noStore(c).JSON(fiber.Map{"items": res})
+}
+
+func (h *Handler) createTeamMember(c *fiber.Ctx) error {
+	in, err := body[TeamInput](c)
+	if err != nil {
+		return err
+	}
+	id, err := h.Store.CreateTeamMember(c.UserContext(), h.actorID(c), in)
+	if err != nil {
+		return fail(c, err)
+	}
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"id": id})
+}
+
+func (h *Handler) updateTeamMember(c *fiber.Ctx) error {
+	in, err := body[TeamInput](c)
+	if err != nil {
+		return err
+	}
+	return done(c, h.Store.UpdateTeamMember(c.UserContext(), h.actorID(c), c.Params("id"), in))
+}
+
+func (h *Handler) grantAccess(c *fiber.Ctx) error {
+	in, err := body[AccessInput](c)
+	if err != nil {
+		return err
+	}
+	return done(c, h.Store.GrantAccess(c.UserContext(), h.actorID(c), in))
+}
+
+func (h *Handler) revokeAccess(c *fiber.Ctx) error {
+	return done(c, h.Store.RevokeAccess(c.UserContext(), h.actorID(c), c.Params("id")))
 }
 
 func done(c *fiber.Ctx, err error) error {
