@@ -41,6 +41,10 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Post("/:no/priority", h.setPriority)
 	g.Post("/:no/assign", h.assign)
 	g.Get("/:no/assignees", h.assignees)
+
+	d := app.Group("/dashboard", h.RequireSession)
+	d.Get("/internal", h.internalDashboard)
+	d.Get("/home", h.clientHome)
 	// Unduhan lampiran tidak butuh sesi: izinnya ada di tanda tangan URL, yang hanya dibagikan di detail tiket.
 	app.Get("/attachments/:id", h.download)
 }
@@ -99,6 +103,22 @@ func (h *Handler) list(c *fiber.Ctx) error {
 
 func (h *Handler) counts(c *fiber.Ctx) error {
 	res, err := h.Store.Counts(c.UserContext(), h.actor(c))
+	if err != nil {
+		return h.fail(c, err)
+	}
+	return noStore(c).JSON(res)
+}
+
+func (h *Handler) internalDashboard(c *fiber.Ctx) error {
+	res, err := h.Store.InternalDashboard(c.UserContext(), h.actor(c), DashboardFilter{Period: c.Query("period"), OrgID: c.Query("org")})
+	if err != nil {
+		return h.fail(c, err)
+	}
+	return noStore(c).JSON(res)
+}
+
+func (h *Handler) clientHome(c *fiber.Ctx) error {
+	res, err := h.Store.ClientHome(c.UserContext(), h.actor(c))
 	if err != nil {
 		return h.fail(c, err)
 	}

@@ -25,6 +25,8 @@ type Store interface {
 	Create(ctx context.Context, a Actor, in CreateInput, files ...NewFile) (string, error)
 	Get(ctx context.Context, a Actor, ticketNo string) (*Detail, error)
 	AddMessage(ctx context.Context, a Actor, ticketNo string, in MessageInput, files ...NewFile) error
+	InternalDashboard(ctx context.Context, a Actor, f DashboardFilter) (*InternalDashboard, error)
+	ClientHome(ctx context.Context, a Actor) (*ClientHome, error)
 	ChangeStatus(ctx context.Context, a Actor, ticketNo string, in StatusInput) error
 	SetPriority(ctx context.Context, a Actor, ticketNo, priority string) error
 	Assign(ctx context.Context, a Actor, ticketNo string, assigneeID *string) error
