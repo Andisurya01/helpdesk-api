@@ -13,7 +13,7 @@ func TestDescribeDuaBahasa(t *testing.T) {
 		{"en", Reply, false, "Support replied: “Sudah diperbaiki”"},
 		{"en", Reply, true, "Dina replied: “Sudah diperbaiki”"},
 		{"id", StatusChanged, false, "Tim Support mengubah status menjadi Silakan dicek"},
-		{"en", StatusChanged, false, "Support changed the status to Please check"},
+		{"en", StatusChanged, false, "Support changed the status to Please verify"},
 		{"en", StatusChanged, true, "Dina changed the status to Ready for UAT"},
 		{"", Assigned, true, "Dina meng-assign tiket ini kepada Anda"},
 	}

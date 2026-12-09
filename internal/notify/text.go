@@ -14,7 +14,7 @@ var internalStatus = map[string]map[string]string{
 		"ready_for_uat": "Siap UAT", "resolved": "Selesai", "cancelled": "Dibatalkan",
 	},
 	i18n.EN: {
-		"new": "New", "triage": "Triage", "need_info": "Needs info", "estimating": "Estimating",
+		"new": "New", "triage": "Triage", "need_info": "Need info", "estimating": "Estimating",
 		"awaiting_approval": "Awaiting approval", "in_progress": "In progress", "in_review": "In review",
 		"ready_for_uat": "Ready for UAT", "resolved": "Resolved", "cancelled": "Cancelled",
 	},
@@ -29,9 +29,9 @@ var clientStatus = map[string]map[string]string{
 	},
 	i18n.EN: {
 		"new": "Received", "triage": "Received", "estimating": "Received",
-		"need_info": "Waiting for your answer", "awaiting_approval": "Waiting for your approval",
+		"need_info": "Waiting for your reply", "awaiting_approval": "Waiting for your approval",
 		"in_progress": "In progress", "in_review": "In progress",
-		"ready_for_uat": "Please check", "resolved": "Resolved", "cancelled": "Cancelled",
+		"ready_for_uat": "Please verify", "resolved": "Resolved", "cancelled": "Cancelled",
 	},
 }
 
