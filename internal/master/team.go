@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+
+	"helpdesk-api/internal/auth"
 )
 
 var InternalRoles = []string{"super_admin", "developer"}
@@ -197,6 +199,9 @@ func (s PgStore) CreateTeamMember(ctx context.Context, actorID string, in TeamIn
 		if err != nil {
 			return err
 		}
+		if err := auth.Invite(ctx, tx, id, actorID, 0); err != nil {
+			return err
+		}
 		return audit(ctx, tx, actorID, nil, "team.create", "user", id, map[string]any{"email": in.Email, "role": in.Role})
 	})
 	return id, err
@@ -279,6 +284,9 @@ func (s PgStore) UpdateTeamMember(ctx context.Context, actorID, id string, in Te
 			}
 		}
 		if err := releaseTickets(ctx, tx, actorID, id); err != nil {
+			return err
+		}
+		if err := syncInvitation(ctx, tx, actorID, id, oldEmail, oldStatus); err != nil {
 			return err
 		}
 		action := "team.update"

@@ -17,6 +17,7 @@ type PortalStore interface {
 	OrgUsers(ctx context.Context, orgID string) (*OrgUsersView, error)
 	CreateUser(ctx context.Context, actorID, orgID string, in UserInput) error
 	UpdateOrgUser(ctx context.Context, actorID, orgID, id string, in UserInput) error
+	ResendInvite(ctx context.Context, actorID, onlyOrg, userType, id string) error
 }
 
 // OrgUsersView: data halaman Pengguna di portal. Tanpa catatan internal PT.
@@ -83,6 +84,7 @@ func (h *PortalHandler) Mount(app *fiber.App) {
 	g.Get("/users", h.list)
 	g.Post("/users", h.create)
 	g.Put("/users/:id", h.update)
+	g.Post("/users/:id/invite", h.resendInvite)
 }
 
 func (h *PortalHandler) requireClientAdmin(c *fiber.Ctx) error {
@@ -108,6 +110,11 @@ func (h *PortalHandler) create(c *fiber.Ctx) error {
 	}
 	su := h.Session(c)
 	return done(c, h.Store.CreateUser(c.UserContext(), su.UserID, *su.OrgID, in))
+}
+
+func (h *PortalHandler) resendInvite(c *fiber.Ctx) error {
+	su := h.Session(c)
+	return done(c, h.Store.ResendInvite(c.UserContext(), su.UserID, *su.OrgID, "client", c.Params("id")))
 }
 
 func (h *PortalHandler) update(c *fiber.Ctx) error {

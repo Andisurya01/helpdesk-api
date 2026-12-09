@@ -31,6 +31,8 @@ type Handler struct {
 	CookieSecure bool
 	// DevLogin membuka /auth/dev/login (masuk tanpa Google). Hanya untuk APP_ENV=development.
 	DevLogin bool
+	// MagicLink membuka /auth/magic (masuk lewat tautan email, cadangan bagi yang tidak memakai Google).
+	MagicLink bool
 }
 
 // Mount memasang rute /auth/* dan pemeriksa Origin untuk semua request yang mengubah data.
@@ -48,6 +50,7 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Get("/google/callback", h.googleCallback)
 	g.Post("/logout", h.logout)
 	g.Get("/me", h.RequireSession, h.me)
+	h.mountLinks(g)
 	if h.DevLogin {
 		g.Get("/dev/login", h.devLogin)
 	}
@@ -118,7 +121,7 @@ func (h *Handler) devLogin(c *fiber.Ctx) error {
 }
 
 func (h *Handler) finishLogin(c *fiber.Ctx, id Identity, method, next string) error {
-	res, err := h.Service.Login(c.UserContext(), id, LoginMeta{IP: c.IP(), UserAgent: c.Get(fiber.HeaderUserAgent), Method: method})
+	res, err := h.Service.Login(c.UserContext(), id, h.meta(c, method))
 	if err != nil {
 		var le *LoginError
 		if errors.As(err, &le) {

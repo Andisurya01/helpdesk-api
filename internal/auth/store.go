@@ -67,6 +67,11 @@ type AuditEntry struct {
 // Store adalah akses database untuk auth. Diimplementasikan PgStore; tes memakai versi palsu.
 type Store interface {
 	FindLoginUser(ctx context.Context, email string) (*LoginUser, error)
+	FindLoginUserByID(ctx context.Context, id string) (*LoginUser, error)
+	InvitationByToken(ctx context.Context, tokenHash []byte) (*Invitation, error)
+	CreateLoginToken(ctx context.Context, t NewLoginToken) (sent bool, err error)
+	UseLoginToken(ctx context.Context, tokenHash []byte) (userID string, err error)
+	SettingInt(ctx context.Context, key string, def int) int
 	CompleteLogin(ctx context.Context, p CompleteLogin) error
 	SessionByToken(ctx context.Context, tokenHash []byte) (*SessionUser, error)
 	TouchSession(ctx context.Context, sessionID string) error
@@ -84,23 +89,7 @@ type DBTX interface {
 type PgStore struct{ DB DBTX }
 
 func (s PgStore) FindLoginUser(ctx context.Context, email string) (*LoginUser, error) {
-	var u LoginUser
-	err := s.DB.QueryRow(ctx, `
-		SELECT u.id, u.email::text, u.name, u.user_type, u.status, u.google_sub, u.organization_id, o.status,
-		       NOT EXISTS (SELECT 1 FROM invitations i WHERE i.user_id = u.id)
-		       OR EXISTS (SELECT 1 FROM invitations i
-		                  WHERE i.user_id = u.id AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now())
-		FROM users u
-		LEFT JOIN organizations o ON o.id = u.organization_id
-		WHERE u.email = ($1::text)::citext`, email,
-	).Scan(&u.ID, &u.Email, &u.Name, &u.UserType, &u.Status, &u.GoogleSub, &u.OrgID, &u.OrgStatus, &u.InviteValid)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &u, nil
+	return scanLoginUser(s.DB.QueryRow(ctx, loginUserSelect+` WHERE u.email = ($1::text)::citext`, email))
 }
 
 // CompleteLogin mengaktifkan user (bila masih invited), mengikat akun Google, dan membuat sesi dalam satu transaksi.

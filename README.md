@@ -9,7 +9,7 @@ Dokumen produk dan desain ada di [`docs/`](docs/): PRD, skema database, teknolog
 cmd/api/            server HTTP (port 8095)
 cmd/migrate/        menjalankan migrasi skema (goose, file SQL ditanam di binary)
 cmd/admin/          perintah pemilik: buat Super Admin, buat PT + Admin Klien pertama
-internal/auth/      login Google (OIDC + PKCE), sesi di database, /auth/me, logout, pemeriksa Origin
+internal/auth/      login Google (OIDC + PKCE), undangan, magic link, sesi di database, /auth/me, logout, pemeriksa Origin
 internal/config/    membaca .env dan memvalidasi konfigurasi
 internal/db/        koneksi pool PostgreSQL + tes integrasi aturan skema
 internal/server/    Fiber: middleware, format error standar, rute
@@ -17,6 +17,8 @@ internal/master/    data induk (Super Admin): PT, produk, Produk Klien, akun kli
                     juga /org/users untuk Admin Klien mengelola akun PT-nya
 internal/account/   profil user yang sedang login (/me/profile)
 internal/ticket/    modul tiket: buat, daftar, detail, percakapan, lampiran, alur status, assign
+internal/jobs/      antrean kerja latar di tabel jobs (FOR UPDATE SKIP LOCKED, retry bertahap)
+internal/mail/      kirim email (driver log atau SMTP) dan template email
 internal/storage/   penyimpanan file lampiran (disk lokal STORAGE_DIR, bisa diganti S3-compatible)
 sql/migrations/     skema database (00001–00006), sumber yang sama untuk sqlc
 sql/queries/        query sqlc per modul

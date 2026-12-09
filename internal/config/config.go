@@ -23,6 +23,8 @@ type Config struct {
 	CookieDomain string
 	// DevLogin membuka /auth/dev/login (masuk tanpa Google). Hanya bisa aktif di development.
 	DevLogin bool
+	// MagicLink: masuk lewat tautan email sebagai cadangan Google (PRD hal terbuka no. 4). Bawaan aktif.
+	MagicLink bool
 
 	EmailDriver string // log | smtp
 	SMTPHost    string
@@ -68,6 +70,7 @@ func Load() (Config, error) {
 		EncryptionKey:      os.Getenv("ENCRYPTION_KEY"),
 		CookieDomain:       os.Getenv("COOKIE_DOMAIN"),
 		DevLogin:           os.Getenv("DEV_LOGIN") == "true",
+		MagicLink:          get("MAGIC_LINK", "true") != "false",
 	}
 
 	var errs []error

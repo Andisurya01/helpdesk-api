@@ -9,10 +9,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"helpdesk-api/internal/auth"
 )
 
 // Store: semua operasi data induk. actorID dipakai untuk audit log; izin Super Admin diperiksa di handler.
 type Store interface {
+	ResendInvite(ctx context.Context, actorID, onlyOrg, userType, id string) error
 	ListOrgs(ctx context.Context) ([]OrgSummary, error)
 	GetOrg(ctx context.Context, id string) (*OrgDetail, error)
 	CreateOrg(ctx context.Context, actorID string, in OrgInput) (string, error)
@@ -365,6 +368,9 @@ func createUser(ctx context.Context, tx pgx.Tx, actorID, orgID string, in UserIn
 	if err := setProductAccess(ctx, tx, actorID, orgID, id, in); err != nil {
 		return err
 	}
+	if err := auth.Invite(ctx, tx, id, actorID, 0); err != nil {
+		return err
+	}
 	return audit(ctx, tx, actorID, &orgID, "user.create", "user", id, map[string]any{"email": in.Email, "role": in.Role})
 }
 
@@ -478,6 +484,9 @@ func (s PgStore) updateUser(ctx context.Context, actorID, onlyOrg, id string, in
 			}
 		}
 		if err := setProductAccess(ctx, tx, actorID, orgID, id, in); err != nil {
+			return err
+		}
+		if err := syncInvitation(ctx, tx, actorID, id, oldEmail, oldStatus); err != nil {
 			return err
 		}
 		action := "user.update"

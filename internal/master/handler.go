@@ -25,12 +25,14 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Post("/organizations/:id/users", h.createUser)
 	g.Put("/client-products/:id", h.updateClientProduct)
 	g.Put("/users/:id", h.updateUser)
+	g.Post("/users/:id/invite", h.resendUserInvite)
 	g.Get("/products", h.listProducts)
 	g.Post("/products", h.createProduct)
 	g.Put("/products/:id", h.updateProduct)
 	g.Get("/team", h.listTeam)
 	g.Post("/team", h.createTeamMember)
 	g.Put("/team/:id", h.updateTeamMember)
+	g.Post("/team/:id/invite", h.resendTeamInvite)
 	g.Post("/access", h.grantAccess)
 	g.Delete("/access/:id", h.revokeAccess)
 }
@@ -119,6 +121,14 @@ func (h *Handler) updateUser(c *fiber.Ctx) error {
 		return err
 	}
 	return done(c, h.Store.UpdateUser(c.UserContext(), h.actorID(c), c.Params("id"), in))
+}
+
+func (h *Handler) resendUserInvite(c *fiber.Ctx) error {
+	return done(c, h.Store.ResendInvite(c.UserContext(), h.actorID(c), "", "client", c.Params("id")))
+}
+
+func (h *Handler) resendTeamInvite(c *fiber.Ctx) error {
+	return done(c, h.Store.ResendInvite(c.UserContext(), h.actorID(c), "", "internal", c.Params("id")))
 }
 
 func (h *Handler) listProducts(c *fiber.Ctx) error {

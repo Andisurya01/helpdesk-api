@@ -29,6 +29,8 @@ const (
 	ErrCodeInviteExpired   = "invite_expired"
 	ErrCodeOrgLocked       = "org_locked"
 	ErrCodeGoogleMismatch  = "google_mismatch"
+	ErrCodeInviteUsed      = "invite_used"
+	ErrCodeLinkInvalid     = "link_invalid"
 )
 
 type Service struct {
@@ -40,7 +42,7 @@ type Service struct {
 type LoginMeta struct {
 	IP        string
 	UserAgent string
-	Method    string // google | dev
+	Method    string // google | dev | invitation | magic_link
 }
 
 type LoginResult struct {
@@ -62,20 +64,35 @@ func (s *Service) Login(ctx context.Context, id Identity, meta LoginMeta) (*Logi
 	if err != nil {
 		return nil, fmt.Errorf("cari user: %w", err)
 	}
-	if u == nil {
-		return nil, s.reject(ctx, nil, ErrCodeNotRegistered, email, meta)
+	if code := loginBlock(u); code != "" {
+		return nil, s.reject(ctx, u, code, email, meta)
 	}
-	switch {
-	case u.Status == "inactive":
-		return nil, s.reject(ctx, u, ErrCodeInactive, email, meta)
-	case u.Status == "invited" && !u.InviteValid:
-		return nil, s.reject(ctx, u, ErrCodeInviteExpired, email, meta)
-	case u.UserType == UserClient && (u.OrgStatus == nil || *u.OrgStatus != "active"):
-		return nil, s.reject(ctx, u, ErrCodeOrgLocked, email, meta)
-	case id.Sub != "" && u.GoogleSub != nil && *u.GoogleSub != id.Sub:
+	if id.Sub != "" && u.GoogleSub != nil && *u.GoogleSub != id.Sub {
 		return nil, s.reject(ctx, u, ErrCodeGoogleMismatch, email, meta)
 	}
+	return s.startSession(ctx, u, id, email, meta)
+}
 
+// loginBlock: alasan user tidak boleh masuk (kosong = boleh). Berlaku untuk semua cara masuk.
+func loginBlock(u *LoginUser) string {
+	switch {
+	case u == nil:
+		return ErrCodeNotRegistered
+	case u.Status == "inactive":
+		return ErrCodeInactive
+	case u.Status == "invited" && !u.InviteValid:
+		return ErrCodeInviteExpired
+	case u.UserType == UserClient && (u.OrgStatus == nil || *u.OrgStatus != "active"):
+		return ErrCodeOrgLocked
+	}
+	return ""
+}
+
+// startSession memeriksa aturan lalu membuat sesi. Login pertama mengaktifkan akun dan menandai undangan terpakai.
+func (s *Service) startSession(ctx context.Context, u *LoginUser, id Identity, email string, meta LoginMeta) (*LoginResult, error) {
+	if code := loginBlock(u); code != "" {
+		return nil, s.reject(ctx, u, code, email, meta)
+	}
 	token := NewToken()
 	if err := s.Store.CompleteLogin(ctx, CompleteLogin{
 		UserID:    u.ID,

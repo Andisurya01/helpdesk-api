@@ -116,3 +116,22 @@ func (p *fakeProvider) Exchange(_ context.Context, code, verifier, nonce string)
 }
 
 func ptr(s string) *string { return &s }
+
+func (s *fakeStore) FindLoginUserByID(_ context.Context, id string) (*LoginUser, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.users {
+		if u.ID == id {
+			return u, nil
+		}
+	}
+	return nil, nil
+}
+
+func (s *fakeStore) InvitationByToken(context.Context, []byte) (*Invitation, error) { return nil, nil }
+
+func (s *fakeStore) CreateLoginToken(context.Context, NewLoginToken) (bool, error) { return true, nil }
+
+func (s *fakeStore) UseLoginToken(context.Context, []byte) (string, error) { return "", nil }
+
+func (s *fakeStore) SettingInt(_ context.Context, _ string, def int) int { return def }

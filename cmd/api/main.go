@@ -17,6 +17,8 @@ import (
 	"helpdesk-api/internal/auth"
 	"helpdesk-api/internal/config"
 	"helpdesk-api/internal/db"
+	"helpdesk-api/internal/jobs"
+	"helpdesk-api/internal/mail"
 	"helpdesk-api/internal/master"
 	"helpdesk-api/internal/server"
 	"helpdesk-api/internal/storage"
@@ -61,6 +63,7 @@ func run() error {
 		CookieDomain: cfg.CookieDomain,
 		CookieSecure: cfg.IsProduction(),
 		DevLogin:     cfg.DevLogin,
+		MagicLink:    cfg.MagicLink,
 	}
 	if cfg.DevLogin {
 		log.Warn("DEV_LOGIN aktif: /auth/dev/login bisa masuk tanpa Google. Jangan dipakai di server sungguhan.")
@@ -86,6 +89,18 @@ func run() error {
 	app := server.New(server.Deps{DB: pool, Log: log, WebOrigin: cfg.WebOrigin, Version: version,
 		BodyLimit: int(maxFile)*ticket.MaxFilesPerSend + 1<<20,
 		Modules:   []server.Module{authHandler, ticketHandler, masterHandler, portalHandler, accountHandler}})
+
+	// Antrean kerja latar: email undangan dan magic link (berikutnya: notifikasi).
+	var mailer mail.Mailer = mail.LogMailer{Log: log}
+	if cfg.EmailDriver == "smtp" {
+		mailer = mail.SMTPMailer{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Pass: cfg.SMTPPass,
+			From: cfg.EmailFrom, FromName: mail.AppName}
+	}
+	worker := &jobs.Worker{DB: pool, Log: log, Handlers: auth.EmailJobs(mailer, cfg.WebOrigin),
+		Secret: map[string]bool{auth.JobInvitationEmail: true, auth.JobMagicLinkEmail: true}}
+	workerDone := make(chan struct{})
+	go func() { worker.Run(ctx); close(workerDone) }()
+	defer func() { stop(); <-workerDone }()
 
 	errCh := make(chan error, 1)
 	go func() {
