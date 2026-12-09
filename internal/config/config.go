@@ -36,6 +36,10 @@ type Config struct {
 	GoogleRedirectURL  string
 
 	StorageDir string
+	// MaxUploadMB: ukuran maksimal per lampiran (MB).
+	MaxUploadMB int
+	// PublicURL: alamat API yang dilihat browser, untuk URL unduhan lampiran.
+	PublicURL string
 
 	// EncryptionKey: 32 byte dalam base64, untuk kolom rahasia tiket (AES-256-GCM).
 	EncryptionKey string
@@ -60,6 +64,7 @@ func Load() (Config, error) {
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GoogleRedirectURL:  get("GOOGLE_REDIRECT_URL", "http://localhost:8095/auth/google/callback"),
 		StorageDir:         get("STORAGE_DIR", "storage"),
+		PublicURL:          os.Getenv("API_PUBLIC_URL"),
 		EncryptionKey:      os.Getenv("ENCRYPTION_KEY"),
 		CookieDomain:       os.Getenv("COOKIE_DOMAIN"),
 		DevLogin:           os.Getenv("DEV_LOGIN") == "true",
@@ -78,6 +83,14 @@ func Load() (Config, error) {
 		errs = append(errs, err)
 	}
 	c.SessionTTL = time.Duration(ttlHours) * time.Hour
+	if c.MaxUploadMB, err = getInt("MAX_UPLOAD_MB", 20); err != nil {
+		errs = append(errs, err)
+	} else if c.MaxUploadMB < 1 || c.MaxUploadMB > 200 {
+		errs = append(errs, fmt.Errorf("MAX_UPLOAD_MB harus 1–200, dapat %d", c.MaxUploadMB))
+	}
+	if c.PublicURL == "" {
+		c.PublicURL = fmt.Sprintf("http://localhost:%d", c.Port)
+	}
 
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL wajib diisi"))

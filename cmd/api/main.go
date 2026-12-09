@@ -3,6 +3,9 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
 	"log/slog"
 	"os"
@@ -16,6 +19,7 @@ import (
 	"helpdesk-api/internal/db"
 	"helpdesk-api/internal/master"
 	"helpdesk-api/internal/server"
+	"helpdesk-api/internal/storage"
 	"helpdesk-api/internal/ticket"
 )
 
@@ -65,14 +69,23 @@ func run() error {
 		log.Warn("GOOGLE_CLIENT_ID/SECRET kosong: tombol Masuk dengan Google belum berfungsi")
 	}
 
-	ticketHandler := &ticket.Handler{Store: ticket.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
+	files := storage.Disk{Dir: cfg.StorageDir}
+	maxFile := int64(cfg.MaxUploadMB) << 20
+	ticketHandler := &ticket.Handler{
+		Store:          ticket.PgStore{DB: pool, Files: files, MaxFileBytes: maxFile},
+		RequireSession: authHandler.RequireSession,
+		Session:        auth.Current,
+		Signer:         ticket.Signer{Key: signingKey(cfg.EncryptionKey, log), BaseURL: cfg.PublicURL, TTL: time.Hour},
+		Files:          files,
+	}
 	masterHandler := &master.Handler{Store: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
 
 	portalHandler := &master.PortalHandler{Store: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
 	accountHandler := &account.Handler{DB: pool, RequireSession: authHandler.RequireSession, Session: auth.Current}
 
 	app := server.New(server.Deps{DB: pool, Log: log, WebOrigin: cfg.WebOrigin, Version: version,
-		Modules: []server.Module{authHandler, ticketHandler, masterHandler, portalHandler, accountHandler}})
+		BodyLimit: int(maxFile)*ticket.MaxFilesPerSend + 1<<20,
+		Modules:   []server.Module{authHandler, ticketHandler, masterHandler, portalHandler, accountHandler}})
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -87,4 +100,18 @@ func run() error {
 		log.Info("menghentikan server…")
 		return app.ShutdownWithTimeout(10 * time.Second)
 	}
+}
+
+// signingKey: kunci tanda tangan URL lampiran, diturunkan dari ENCRYPTION_KEY supaya tetap sama setelah restart.
+// Bila kosong (lokal), kunci acak per proses: URL lampiran lama berhenti berlaku saat API dijalankan ulang.
+func signingKey(encKey string, log *slog.Logger) []byte {
+	if encKey != "" {
+		m := hmac.New(sha256.New, []byte(encKey))
+		m.Write([]byte("attachment-url-signing"))
+		return m.Sum(nil)
+	}
+	log.Warn("ENCRYPTION_KEY kosong: kunci URL lampiran dibuat acak dan berubah setiap API dijalankan ulang")
+	k := make([]byte, 32)
+	_, _ = rand.Read(k)
+	return k
 }

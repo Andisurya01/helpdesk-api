@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"helpdesk-api/internal/storage"
 )
 
 // Store adalah semua operasi tiket. Setiap metode menerima Actor dan menyaring data dengan
@@ -19,13 +21,14 @@ type Store interface {
 	Products(ctx context.Context, a Actor) ([]ProductOption, error)
 	List(ctx context.Context, a Actor, f Filter) (*ListResult, error)
 	Counts(ctx context.Context, a Actor) (*Counts, error)
-	Create(ctx context.Context, a Actor, in CreateInput) (string, error)
+	Create(ctx context.Context, a Actor, in CreateInput, files ...NewFile) (string, error)
 	Get(ctx context.Context, a Actor, ticketNo string) (*Detail, error)
-	AddMessage(ctx context.Context, a Actor, ticketNo, body string, internal bool) error
+	AddMessage(ctx context.Context, a Actor, ticketNo, body string, internal bool, files ...NewFile) error
 	ChangeStatus(ctx context.Context, a Actor, ticketNo string, in StatusInput) error
 	SetPriority(ctx context.Context, a Actor, ticketNo, priority string) error
 	Assign(ctx context.Context, a Actor, ticketNo string, assigneeID *string) error
 	Assignees(ctx context.Context, a Actor, ticketNo string) ([]Option, error)
+	AttachmentFile(ctx context.Context, id string) (*StoredFile, error)
 }
 
 var (
@@ -87,7 +90,22 @@ type DBTX interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-type PgStore struct{ DB DBTX }
+type PgStore struct {
+	DB DBTX
+	// Files: tempat lampiran disimpan. Boleh nil bila tidak ada file yang dikirim (mis. di tes).
+	Files storage.Storage
+	// MaxFileBytes: ukuran maksimal per file; 0 = DefaultMaxFileBytes.
+	MaxFileBytes int64
+}
+
+const DefaultMaxFileBytes = 20 << 20
+
+func (s PgStore) maxBytes() int64 {
+	if s.MaxFileBytes > 0 {
+		return s.MaxFileBytes
+	}
+	return DefaultMaxFileBytes
+}
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
@@ -269,12 +287,16 @@ func (s PgStore) Counts(ctx context.Context, a Actor) (*Counts, error) {
 
 // ---------- buat ----------
 
-func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput) (string, error) {
+func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput, files ...NewFile) (string, error) {
 	if !a.CanWrite() {
 		return "", ErrForbidden
 	}
 	in.Normalize()
 	if err := in.Validate(); err != nil {
+		return "", err
+	}
+	prepared, err := prepareFiles(files, s.maxBytes())
+	if err != nil {
 		return "", err
 	}
 	if !isUUID(in.ClientProductID) {
@@ -292,7 +314,8 @@ func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput) (string, e
 	}
 
 	var ticketNo string
-	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	cleanup := func() {}
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		var orgID string
 		err := tx.QueryRow(ctx, `
 			SELECT cp.organization_id
@@ -329,8 +352,14 @@ func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput) (string, e
 		if _, err := tx.Exec(ctx, `INSERT INTO ticket_watchers (ticket_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, id, a.UserID); err != nil {
 			return err
 		}
+		if cleanup, err = s.saveFiles(ctx, tx, prepared, id, nil, a.UserID, "public"); err != nil {
+			return err
+		}
 		return addEvent(ctx, tx, id, a.UserID, "created", nil, map[string]any{"status": "new"}, true)
 	})
+	if err != nil {
+		cleanup()
+	}
 	return ticketNo, err
 }
 
@@ -395,6 +424,24 @@ func (s PgStore) Get(ctx context.Context, a Actor, ticketNo string) (*Detail, er
 		return nil, err
 	}
 
+	atts, err := attachmentsFor(ctx, s.DB, id, a.Internal)
+	if err != nil {
+		return nil, err
+	}
+	byMsg := map[string]int{}
+	for i := range d.Messages {
+		d.Messages[i].Attachments = []Attachment{}
+		byMsg[d.Messages[i].ID] = i
+	}
+	d.Attachments = []Attachment{}
+	for _, at := range atts {
+		if at.MessageID == nil {
+			d.Attachments = append(d.Attachments, at)
+		} else if i, ok := byMsg[*at.MessageID]; ok {
+			d.Messages[i].Attachments = append(d.Messages[i].Attachments, at)
+		}
+	}
+
 	rows, err = s.DB.Query(ctx, `
 		SELECT e.event_type, e.old_value, e.new_value, e.created_at, e.actor_id, u.name, u.user_type
 		FROM ticket_events e LEFT JOIN users u ON u.id = e.actor_id
@@ -436,15 +483,22 @@ func lockTicket(ctx context.Context, tx pgx.Tx, a Actor, ticketNo string) (locke
 	return l, err
 }
 
-func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo, body string, internal bool) error {
-	body, err := ValidateBody(body)
+func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo, body string, internal bool, files ...NewFile) error {
+	prepared, err := prepareFiles(files, s.maxBytes())
 	if err != nil {
 		return err
+	}
+	// Balasan boleh hanya berisi lampiran (mis. screenshot), asal ada salah satunya.
+	if len(prepared) == 0 || strings.TrimSpace(body) != "" {
+		if body, err = ValidateBody(body); err != nil {
+			return err
+		}
 	}
 	if internal && !a.Internal {
 		return ErrForbidden
 	}
-	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	cleanup := func() {}
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		t, err := lockTicket(ctx, tx, a, ticketNo)
 		if err != nil {
 			return err
@@ -457,8 +511,12 @@ func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo, body string,
 		if internal {
 			visibility = "internal"
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO ticket_messages (ticket_id, author_id, visibility, body) VALUES ($1, $2, $3, $4)`,
-			id, a.UserID, visibility, body); err != nil {
+		var msgID string
+		if err := tx.QueryRow(ctx, `INSERT INTO ticket_messages (ticket_id, author_id, visibility, body) VALUES ($1, $2, $3, $4) RETURNING id`,
+			id, a.UserID, visibility, body).Scan(&msgID); err != nil {
+			return err
+		}
+		if cleanup, err = s.saveFiles(ctx, tx, prepared, id, &msgID, a.UserID, visibility); err != nil {
 			return err
 		}
 		if internal {
@@ -483,6 +541,10 @@ func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo, body string,
 		}
 		return nil
 	})
+	if err != nil {
+		cleanup()
+	}
+	return err
 }
 
 func (s PgStore) ChangeStatus(ctx context.Context, a Actor, ticketNo string, in StatusInput) error {

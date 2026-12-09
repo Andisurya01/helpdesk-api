@@ -20,7 +20,7 @@ type stubStore struct {
 	actor Actor
 }
 
-func (s *stubStore) Create(_ context.Context, a Actor, _ CreateInput) (string, error) {
+func (s *stubStore) Create(_ context.Context, a Actor, _ CreateInput, _ ...NewFile) (string, error) {
 	s.actor = a
 	return "PTA-0001", s.err
 }
@@ -28,7 +28,9 @@ func (s *stubStore) Get(context.Context, Actor, string) (*Detail, error) { retur
 func (s *stubStore) ChangeStatus(context.Context, Actor, string, StatusInput) error {
 	return s.err
 }
-func (s *stubStore) AddMessage(context.Context, Actor, string, string, bool) error { return s.err }
+func (s *stubStore) AddMessage(context.Context, Actor, string, string, bool, ...NewFile) error {
+	return s.err
+}
 
 func newApp(store Store) *fiber.App {
 	role := "member"

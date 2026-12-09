@@ -29,6 +29,8 @@ type Deps struct {
 	WebOrigin string
 	Version   string
 	Modules   []Module
+	// BodyLimit: ukuran maksimal satu request (byte). 0 = 25 MB.
+	BodyLimit int
 }
 
 // ErrorBody adalah bentuk standar respons error API.
@@ -43,7 +45,7 @@ func New(d Deps) *fiber.App {
 	app := fiber.New(fiber.Config{
 		AppName:               "helpdesk-api",
 		DisableStartupMessage: true,
-		BodyLimit:             25 * 1024 * 1024,
+		BodyLimit:             bodyLimit(d.BodyLimit),
 		ErrorHandler:          errorHandler(d.Log),
 	})
 
@@ -66,6 +68,13 @@ func New(d Deps) *fiber.App {
 		return fiber.NewError(fiber.StatusNotFound, "Alamat tidak ditemukan")
 	})
 	return app
+}
+
+func bodyLimit(n int) int {
+	if n <= 0 {
+		return 25 * 1024 * 1024
+	}
+	return n
 }
 
 func health(d Deps) fiber.Handler {

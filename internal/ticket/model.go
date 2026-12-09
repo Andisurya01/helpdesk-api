@@ -166,12 +166,13 @@ type Summary struct {
 }
 
 type Message struct {
-	ID         string    `json:"id"`
-	Kind       string    `json:"kind"`
-	Visibility string    `json:"visibility"`
-	Body       string    `json:"body"`
-	Author     *Person   `json:"author"`
-	CreatedAt  time.Time `json:"createdAt"`
+	ID          string       `json:"id"`
+	Kind        string       `json:"kind"`
+	Visibility  string       `json:"visibility"`
+	Body        string       `json:"body"`
+	Author      *Person      `json:"author"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	Attachments []Attachment `json:"attachments"`
 }
 
 type Event struct {
@@ -206,6 +207,7 @@ type Detail struct {
 	CloseReason     *string        `json:"closeReason"`
 	ResolvedAt      *time.Time     `json:"resolvedAt"`
 	WaitingSince    *time.Time     `json:"waitingSince"`
+	Attachments     []Attachment   `json:"attachments"`
 	Messages        []Message      `json:"messages"`
 	Events          []Event        `json:"events"`
 	Permissions     Permissions    `json:"permissions"`
