@@ -1,0 +1,9 @@
+.env
+*.exe
+/bin/
+/tmp/
+/storage/
+*.log
+coverage.out
+.idea/
+.vscode/

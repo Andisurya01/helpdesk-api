@@ -1,0 +1,118 @@
+// Package config membaca konfigurasi aplikasi dari environment (dan file .env saat lokal).
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/joho/godotenv"
+)
+
+type Config struct {
+	AppEnv      string // development | test | production
+	Port        int
+	DatabaseURL string
+	WebOrigin   string // origin helpdesk-web, untuk CORS dan redirect setelah login
+
+	SessionTTL time.Duration
+
+	EmailDriver string // log | smtp
+	SMTPHost    string
+	SMTPPort    int
+	SMTPUser    string
+	SMTPPass    string
+	EmailFrom   string
+
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURL  string
+
+	StorageDir string
+
+	// EncryptionKey: 32 byte dalam base64, untuk kolom rahasia tiket (AES-256-GCM).
+	EncryptionKey string
+}
+
+func (c Config) IsProduction() bool { return c.AppEnv == "production" }
+
+// Load membaca .env bila ada (tidak menimpa variabel yang sudah diset), lalu memvalidasi.
+func Load() (Config, error) {
+	_ = godotenv.Load()
+
+	c := Config{
+		AppEnv:             get("APP_ENV", "development"),
+		DatabaseURL:        os.Getenv("DATABASE_URL"),
+		WebOrigin:          get("WEB_ORIGIN", "http://localhost:3005"),
+		EmailDriver:        get("EMAIL_DRIVER", "log"),
+		SMTPHost:           get("SMTP_HOST", "smtp.gmail.com"),
+		SMTPUser:           os.Getenv("SMTP_USER"),
+		SMTPPass:           os.Getenv("SMTP_PASS"),
+		EmailFrom:          os.Getenv("EMAIL_FROM"),
+		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+		GoogleRedirectURL:  get("GOOGLE_REDIRECT_URL", "http://localhost:8095/auth/google/callback"),
+		StorageDir:         get("STORAGE_DIR", "storage"),
+		EncryptionKey:      os.Getenv("ENCRYPTION_KEY"),
+	}
+
+	var errs []error
+	var err error
+	if c.Port, err = getInt("APP_PORT", 8095); err != nil {
+		errs = append(errs, err)
+	}
+	if c.SMTPPort, err = getInt("SMTP_PORT", 587); err != nil {
+		errs = append(errs, err)
+	}
+	ttlHours, err := getInt("SESSION_TTL_HOURS", 24*14)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	c.SessionTTL = time.Duration(ttlHours) * time.Hour
+
+	if c.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL wajib diisi"))
+	}
+	switch c.AppEnv {
+	case "development", "test", "production":
+	default:
+		errs = append(errs, fmt.Errorf("APP_ENV tidak dikenal: %q", c.AppEnv))
+	}
+	switch c.EmailDriver {
+	case "log":
+	case "smtp":
+		if c.SMTPUser == "" || c.SMTPPass == "" || c.EmailFrom == "" {
+			errs = append(errs, errors.New("EMAIL_DRIVER=smtp butuh SMTP_USER, SMTP_PASS, dan EMAIL_FROM"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("EMAIL_DRIVER tidak dikenal: %q", c.EmailDriver))
+	}
+	if c.IsProduction() && c.EncryptionKey == "" {
+		errs = append(errs, errors.New("ENCRYPTION_KEY wajib diisi di production"))
+	}
+	c.WebOrigin = strings.TrimRight(c.WebOrigin, "/")
+
+	return c, errors.Join(errs...)
+}
+
+func get(key, def string) string {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v
+	}
+	return def
+}
+
+func getInt(key string, def int) (int, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return 0, fmt.Errorf("%s harus angka: %q", key, v)
+	}
+	return n, nil
+}
