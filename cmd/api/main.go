@@ -10,9 +10,11 @@ import (
 	"syscall"
 	"time"
 
+	"helpdesk-api/internal/auth"
 	"helpdesk-api/internal/config"
 	"helpdesk-api/internal/db"
 	"helpdesk-api/internal/server"
+	"helpdesk-api/internal/ticket"
 )
 
 var version = "dev"
@@ -45,7 +47,25 @@ func run() error {
 	}
 	defer pool.Close()
 
-	app := server.New(server.Deps{DB: pool, Log: log, WebOrigin: cfg.WebOrigin, Version: version})
+	authHandler := &auth.Handler{
+		Service:      &auth.Service{Store: auth.PgStore{DB: pool}, SessionTTL: cfg.SessionTTL},
+		Provider:     &auth.GoogleProvider{ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret, RedirectURL: cfg.GoogleRedirectURL},
+		Log:          log,
+		WebOrigin:    cfg.WebOrigin,
+		CookieDomain: cfg.CookieDomain,
+		CookieSecure: cfg.IsProduction(),
+		DevLogin:     cfg.DevLogin,
+	}
+	if cfg.DevLogin {
+		log.Warn("DEV_LOGIN aktif: /auth/dev/login bisa masuk tanpa Google. Jangan dipakai di server sungguhan.")
+	}
+	if !authHandler.Provider.Configured() {
+		log.Warn("GOOGLE_CLIENT_ID/SECRET kosong: tombol Masuk dengan Google belum berfungsi")
+	}
+
+	ticketHandler := &ticket.Handler{Store: ticket.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
+
+	app := server.New(server.Deps{DB: pool, Log: log, WebOrigin: cfg.WebOrigin, Version: version, Modules: []server.Module{authHandler, ticketHandler}})
 
 	errCh := make(chan error, 1)
 	go func() {
