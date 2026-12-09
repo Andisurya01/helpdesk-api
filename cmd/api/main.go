@@ -94,7 +94,7 @@ func run() error {
 			su, err := authHandler.Service.Store.SessionByToken(ctx, auth.HashToken(token))
 			return err != nil || su != nil // error database sesaat: jangan putuskan stream
 		}}
-	masterHandler := &master.Handler{Store: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
+	masterHandler := &master.Handler{Store: master.PgStore{DB: pool}, SLA: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
 
 	portalHandler := &master.PortalHandler{Store: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
 	accountHandler := &account.Handler{DB: pool, RequireSession: authHandler.RequireSession, Session: auth.Current}

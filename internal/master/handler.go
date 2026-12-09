@@ -12,6 +12,7 @@ import (
 // Handler memasang rute /admin/*. Semua rute khusus Super Admin.
 type Handler struct {
 	Store          Store
+	SLA            SLAStore
 	RequireSession fiber.Handler
 	Session        func(c *fiber.Ctx) *auth.SessionUser
 }
@@ -36,6 +37,7 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Post("/team/:id/invite", h.resendTeamInvite)
 	g.Post("/access", h.grantAccess)
 	g.Delete("/access/:id", h.revokeAccess)
+	h.mountSLA(g)
 }
 
 func (h *Handler) requireSuperAdmin(c *fiber.Ctx) error {
