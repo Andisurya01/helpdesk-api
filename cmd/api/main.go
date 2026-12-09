@@ -13,6 +13,7 @@ import (
 	"helpdesk-api/internal/auth"
 	"helpdesk-api/internal/config"
 	"helpdesk-api/internal/db"
+	"helpdesk-api/internal/master"
 	"helpdesk-api/internal/server"
 	"helpdesk-api/internal/ticket"
 )
@@ -64,8 +65,9 @@ func run() error {
 	}
 
 	ticketHandler := &ticket.Handler{Store: ticket.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
+	masterHandler := &master.Handler{Store: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
 
-	app := server.New(server.Deps{DB: pool, Log: log, WebOrigin: cfg.WebOrigin, Version: version, Modules: []server.Module{authHandler, ticketHandler}})
+	app := server.New(server.Deps{DB: pool, Log: log, WebOrigin: cfg.WebOrigin, Version: version, Modules: []server.Module{authHandler, ticketHandler, masterHandler}})
 
 	errCh := make(chan error, 1)
 	go func() {
