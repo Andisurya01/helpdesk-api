@@ -45,6 +45,7 @@ func (h *Handler) Mount(app *fiber.App) {
 	d := app.Group("/dashboard", h.RequireSession)
 	d.Get("/internal", h.internalDashboard)
 	d.Get("/home", h.clientHome)
+	app.Get("/search", h.RequireSession, h.search)
 	// Unduhan lampiran tidak butuh sesi: izinnya ada di tanda tangan URL, yang hanya dibagikan di detail tiket.
 	app.Get("/attachments/:id", h.download)
 }
@@ -111,6 +112,14 @@ func (h *Handler) counts(c *fiber.Ctx) error {
 
 func (h *Handler) internalDashboard(c *fiber.Ctx) error {
 	res, err := h.Store.InternalDashboard(c.UserContext(), h.actor(c), DashboardFilter{Period: c.Query("period"), OrgID: c.Query("org")})
+	if err != nil {
+		return h.fail(c, err)
+	}
+	return noStore(c).JSON(res)
+}
+
+func (h *Handler) search(c *fiber.Ctx) error {
+	res, err := h.Store.Search(c.UserContext(), h.actor(c), c.Query("q"))
 	if err != nil {
 		return h.fail(c, err)
 	}
