@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
+	"helpdesk-api/internal/i18n"
 )
 
 // Pinger dipenuhi *pgxpool.Pool; dipisah supaya rute health bisa dites tanpa database.
@@ -109,7 +110,7 @@ func errorHandler(log *slog.Logger) fiber.ErrorHandler {
 		}
 		var body ErrorBody
 		body.Error.Code = codeName(code)
-		body.Error.Message = msg
+		body.Error.Message = i18n.T(i18n.FromCtx(c), msg)
 		return c.Status(code).JSON(body)
 	}
 }

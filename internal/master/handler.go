@@ -6,6 +6,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"helpdesk-api/internal/auth"
+	"helpdesk-api/internal/i18n"
 )
 
 // Handler memasang rute /admin/*. Semua rute khusus Super Admin.
@@ -211,7 +212,7 @@ func fail(c *fiber.Ctx, err error) error {
 	switch {
 	case errors.As(err, &fe):
 		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{"error": fiber.Map{
-			"code": "validation_failed", "message": "Periksa kembali isian Anda", "fields": fe,
+			"code": "validation_failed", "message": i18n.T(i18n.FromCtx(c), "Periksa kembali isian Anda"), "fields": i18n.Fields(i18n.FromCtx(c), fe),
 		}})
 	case errors.Is(err, ErrNotFound):
 		return fiber.NewError(fiber.StatusNotFound, "Data tidak ditemukan")

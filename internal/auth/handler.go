@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"golang.org/x/oauth2"
+	"helpdesk-api/internal/i18n"
 )
 
 const (
@@ -181,6 +182,7 @@ func (h *Handler) RequireSession(c *fiber.Ctx) error {
 		h.Log.Warn("sesi: gagal mencatat aktivitas", "err", err)
 	}
 	c.Locals(localsKey, su)
+	c.Locals(i18n.LocalsKey, su.Locale)
 	return c.Next()
 }
 

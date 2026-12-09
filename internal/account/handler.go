@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"helpdesk-api/internal/auth"
+	"helpdesk-api/internal/i18n"
 )
 
 type DBTX interface {
@@ -64,7 +65,7 @@ func (h *Handler) updateProfile(c *fiber.Ctx) error {
 	}
 	if errs := in.Validate(); len(errs) > 0 {
 		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{"error": fiber.Map{
-			"code": "validation_failed", "message": "Periksa kembali isian Anda", "fields": errs,
+			"code": "validation_failed", "message": i18n.T(i18n.FromCtx(c), "Periksa kembali isian Anda"), "fields": i18n.Fields(i18n.FromCtx(c), errs),
 		}})
 	}
 	su := h.Session(c)

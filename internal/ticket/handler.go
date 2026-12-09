@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"helpdesk-api/internal/auth"
+	"helpdesk-api/internal/i18n"
 	"helpdesk-api/internal/storage"
 )
 
@@ -264,7 +265,7 @@ func (h *Handler) fail(c *fiber.Ctx, err error) error {
 	switch {
 	case errors.As(err, &fe):
 		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{"error": fiber.Map{
-			"code": "validation_failed", "message": "Periksa kembali isian Anda", "fields": fe,
+			"code": "validation_failed", "message": i18n.T(i18n.FromCtx(c), "Periksa kembali isian Anda"), "fields": i18n.Fields(i18n.FromCtx(c), fe),
 		}})
 	case errors.Is(err, ErrNotFound):
 		// Tiket PT lain juga dijawab 404, bukan 403, supaya keberadaannya tidak bocor.
