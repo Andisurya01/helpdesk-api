@@ -36,6 +36,7 @@ func (h *Handler) viewer(c *fiber.Ctx) Viewer {
 		UserID:      su.UserID,
 		Internal:    su.UserType == auth.UserInternal,
 		ClientAdmin: su.ClientRole != nil && *su.ClientRole == "admin",
+		Locale:      su.Locale,
 	}
 }
 

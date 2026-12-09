@@ -20,13 +20,13 @@ func EmailJob(db DB, m mail.Mailer, webOrigin string) jobs.Handler {
 			return err
 		}
 		return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-			var email, name, userType, status, ticketNo, title string
+			var email, name, userType, status, ticketNo, title, lang string
 			var reporter, visible bool
 			err := tx.QueryRow(ctx, `
-				SELECT u.email::text, u.name, u.user_type, u.status, t.ticket_no, t.title, t.reporter_id = u.id,
+				SELECT u.email::text, u.name, u.user_type, u.status, u.locale, t.ticket_no, t.title, t.reporter_id = u.id,
 				       t.client_product_id IN (SELECT visible_client_products(u.id))
 				FROM users u, tickets t WHERE u.id = $1 AND t.id = $2`, j.UserID, j.TicketID).
-				Scan(&email, &name, &userType, &status, &ticketNo, &title, &reporter, &visible)
+				Scan(&email, &name, &userType, &status, &lang, &ticketNo, &title, &reporter, &visible)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
@@ -52,7 +52,7 @@ func EmailJob(db DB, m mail.Mailer, webOrigin string) jobs.Handler {
 				var p Payload
 				_ = json.Unmarshal(b, &p)
 				ids = append(ids, id)
-				lines = append(lines, Describe(ev, p, internal, reporter))
+				lines = append(lines, Describe(lang, ev, p, internal, reporter))
 			}
 			rows.Close()
 			if err := rows.Err(); err != nil {
@@ -62,7 +62,7 @@ func EmailJob(db DB, m mail.Mailer, webOrigin string) jobs.Handler {
 				return nil
 			}
 			if status == "active" && visible {
-				msg := mail.TicketDigest(email, name, ticketNo, title, lines, webOrigin+TicketPath(internal, ticketNo))
+				msg := mail.TicketDigest(lang, email, name, ticketNo, title, lines, webOrigin+TicketPath(internal, ticketNo))
 				if err := m.Send(ctx, msg); err != nil {
 					return err
 				}

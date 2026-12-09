@@ -12,19 +12,77 @@ var AppName = "Helpdesk"
 
 // layout: HTML sederhana yang aman di klien email (tabel, gaya inline, tanpa gambar luar).
 var layout = template.Must(template.New("layout").Parse(`<!doctype html>
-<html lang="id"><body style="margin:0;background:#f4f4f3;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a">
+<html lang="{{.Lang}}"><body style="margin:0;background:#f4f4f3;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e4e2;border-radius:10px">
 <tr><td style="padding:28px 28px 8px;font-size:13px;color:#6b6b6b">{{.App}}</td></tr>
 <tr><td style="padding:0 28px;font-size:20px;font-weight:bold">{{.Title}}</td></tr>
 <tr><td style="padding:12px 28px 0;font-size:15px;line-height:1.55">{{range .Lines}}<p style="margin:0 0 12px">{{.}}</p>{{end}}</td></tr>
 <tr><td style="padding:8px 28px 8px"><a href="{{.URL}}" style="display:inline-block;background:#1a1a1a;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:7px;font-size:15px">{{.Button}}</a></td></tr>
-<tr><td style="padding:12px 28px 28px;font-size:12px;line-height:1.5;color:#6b6b6b">{{.Footer}}<br>Bila tombol tidak bisa diklik, salin alamat ini ke browser:<br><span style="word-break:break-all">{{.URL}}</span></td></tr>
+<tr><td style="padding:12px 28px 28px;font-size:12px;line-height:1.5;color:#6b6b6b">{{.Footer}}<br>{{.CopyHint}}<br><span style="word-break:break-all">{{.URL}}</span></td></tr>
 </table></td></tr></table></body></html>`))
 
 type view struct {
-	App, Title, Button, URL, Footer string
-	Lines                           []string
+	Lang, App, Title, Button, URL, Footer, CopyHint string
+	Lines                                           []string
+}
+
+// Teks email per bahasa. Bahasa = pilihan penerima di profilnya (users.locale).
+type texts struct {
+	copyHint                                         string
+	inviteSubject, inviteTitle, inviteButton         string
+	inviteWhereInternal, inviteWhereOrg              string
+	inviteBody, inviteFooter                         string
+	hello                                            string
+	magicSubject, magicTitle, magicBody, magicButton string
+	magicFooter                                      string
+	digestButton, digestFooter                       string
+}
+
+var langs = map[string]texts{
+	"id": {
+		copyHint:            "Bila tombol tidak bisa diklik, salin alamat ini ke browser:",
+		inviteSubject:       "Undangan masuk ke %s",
+		inviteTitle:         "Anda diundang",
+		inviteButton:        "Buka undangan",
+		inviteWhereInternal: "tim internal %s",
+		inviteWhereOrg:      "portal support %s",
+		inviteBody:          "Anda didaftarkan sebagai pengguna %s. Buka undangan ini untuk masuk pertama kali, dengan akun Google yang memakai email ini atau langsung lewat tautan ini.",
+		inviteFooter:        "Undangan berlaku %d hari dan hanya untuk %s. Abaikan email ini bila Anda tidak merasa didaftarkan.",
+		hello:               "Halo %s,",
+		magicSubject:        "Tautan masuk %s",
+		magicTitle:          "Tautan masuk Anda",
+		magicBody:           "Seseorang (semoga Anda) meminta tautan untuk masuk tanpa Google.",
+		magicButton:         "Masuk sekarang",
+		magicFooter:         "Tautan berlaku %d menit dan hanya bisa dipakai sekali. Abaikan email ini bila Anda tidak memintanya; akun Anda tetap aman.",
+		digestButton:        "Buka tiket",
+		digestFooter:        "Anda menerima email ini karena terlibat di tiket ini. Jenis notifikasi bisa diatur di halaman Profil.",
+	},
+	"en": {
+		copyHint:            "If the button doesn't work, copy this address into your browser:",
+		inviteSubject:       "Your invitation to %s",
+		inviteTitle:         "You're invited",
+		inviteButton:        "Open invitation",
+		inviteWhereInternal: "the %s internal team",
+		inviteWhereOrg:      "the %s support portal",
+		inviteBody:          "You've been registered as a user of %s. Open this invitation to sign in for the first time, with the Google account for this email or directly through this link.",
+		inviteFooter:        "The invitation is valid for %d days and only for %s. Ignore this email if you weren't expecting it.",
+		hello:               "Hello %s,",
+		magicSubject:        "Your %s sign-in link",
+		magicTitle:          "Your sign-in link",
+		magicBody:           "Someone (hopefully you) asked for a link to sign in without Google.",
+		magicButton:         "Sign in now",
+		magicFooter:         "The link is valid for %d minutes and can only be used once. Ignore this email if you didn't ask for it; your account is still safe.",
+		digestButton:        "Open ticket",
+		digestFooter:        "You're receiving this email because you're involved in this ticket. You can choose notification types on your Profile page.",
+	},
+}
+
+func textsFor(lang string) (string, texts) {
+	if t, ok := langs[lang]; ok {
+		return lang, t
+	}
+	return "id", langs["id"]
 }
 
 func render(to, subject string, v view) Message {
@@ -36,39 +94,49 @@ func render(to, subject string, v view) Message {
 }
 
 // Invitation: email undangan akun baru. org kosong untuk akun internal.
-func Invitation(to, name, org, url string, days int) Message {
-	where := "tim internal " + AppName
+func Invitation(lang, to, name, org, url string, days int) Message {
+	lang, t := textsFor(lang)
+	where := fmt.Sprintf(t.inviteWhereInternal, AppName)
 	if org != "" {
-		where = "portal support " + org
+		where = fmt.Sprintf(t.inviteWhereOrg, org)
 	}
-	return render(to, fmt.Sprintf("Undangan masuk ke %s", AppName), view{
-		Title:  "Anda diundang",
-		Lines:  []string{fmt.Sprintf("Halo %s,", name), fmt.Sprintf("Anda didaftarkan sebagai pengguna %s. Buka undangan ini untuk masuk pertama kali, dengan akun Google yang memakai email ini atau langsung lewat tautan ini.", where)},
-		Button: "Buka undangan",
-		URL:    url,
-		Footer: fmt.Sprintf("Undangan berlaku %d hari dan hanya untuk %s. Abaikan email ini bila Anda tidak merasa didaftarkan.", days, to),
+	return render(to, fmt.Sprintf(t.inviteSubject, AppName), view{
+		Lang:     lang,
+		Title:    t.inviteTitle,
+		Lines:    []string{fmt.Sprintf(t.hello, name), fmt.Sprintf(t.inviteBody, where)},
+		Button:   t.inviteButton,
+		URL:      url,
+		Footer:   fmt.Sprintf(t.inviteFooter, days, to),
+		CopyHint: t.copyHint,
 	})
 }
 
 // MagicLink: tautan masuk sekali pakai.
-func MagicLink(to, name, url string, minutes int) Message {
-	return render(to, fmt.Sprintf("Tautan masuk %s", AppName), view{
-		Title:  "Tautan masuk Anda",
-		Lines:  []string{fmt.Sprintf("Halo %s,", name), "Seseorang (semoga Anda) meminta tautan untuk masuk tanpa Google."},
-		Button: "Masuk sekarang",
-		URL:    url,
-		Footer: fmt.Sprintf("Tautan berlaku %d menit dan hanya bisa dipakai sekali. Abaikan email ini bila Anda tidak memintanya; akun Anda tetap aman.", minutes),
+func MagicLink(lang, to, name, url string, minutes int) Message {
+	lang, t := textsFor(lang)
+	return render(to, fmt.Sprintf(t.magicSubject, AppName), view{
+		Lang:     lang,
+		Title:    t.magicTitle,
+		Lines:    []string{fmt.Sprintf(t.hello, name), t.magicBody},
+		Button:   t.magicButton,
+		URL:      url,
+		Footer:   fmt.Sprintf(t.magicFooter, minutes),
+		CopyHint: t.copyHint,
 	})
 }
 
 // TicketDigest: satu email untuk beberapa kejadian di satu tiket (digabung per 5 menit).
-func TicketDigest(to, name, ticketNo, title string, lines []string, url string) Message {
+// lines sudah dalam bahasa penerima (notify.Describe).
+func TicketDigest(lang, to, name, ticketNo, title string, lines []string, url string) Message {
+	lang, t := textsFor(lang)
 	subject := fmt.Sprintf("[%s] %s", ticketNo, title)
 	return render(to, subject, view{
-		Title:  ticketNo + " · " + title,
-		Lines:  append([]string{fmt.Sprintf("Halo %s,", name)}, lines...),
-		Button: "Buka tiket",
-		URL:    url,
-		Footer: "Anda menerima email ini karena terlibat di tiket ini. Jenis notifikasi bisa diatur di halaman Profil.",
+		Lang:     lang,
+		Title:    ticketNo + " · " + title,
+		Lines:    append([]string{fmt.Sprintf(t.hello, name)}, lines...),
+		Button:   t.digestButton,
+		URL:      url,
+		Footer:   t.digestFooter,
+		CopyHint: t.copyHint,
 	})
 }

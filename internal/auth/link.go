@@ -181,7 +181,8 @@ func (s PgStore) CreateLoginToken(ctx context.Context, t NewLoginToken) (bool, e
 	sent := false
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		// Kunci baris user supaya permintaan bersamaan tidak melewati batas.
-		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, t.UserID); err != nil {
+		// Bahasa email mengikuti profil penerima.
+		if err := tx.QueryRow(ctx, `SELECT locale FROM users WHERE id = $1 FOR UPDATE`, t.UserID).Scan(&t.Email.Lang); err != nil {
 			return err
 		}
 		var n int

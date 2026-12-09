@@ -23,6 +23,7 @@ type Viewer struct {
 	UserID      string
 	Internal    bool
 	ClientAdmin bool
+	Locale      string
 }
 
 type Item struct {
@@ -86,7 +87,7 @@ func (s Store) List(ctx context.Context, v Viewer, before string, limit int) (*P
 		var p Payload
 		_ = json.Unmarshal(raw, &p)
 		it.TicketNo, it.Title = p.TicketNo, p.Title
-		it.Text = Describe(it.EventType, p, v.Internal, reporter)
+		it.Text = Describe(v.Locale, it.EventType, p, v.Internal, reporter)
 		it.Href = TicketPath(v.Internal, p.TicketNo)
 		page.Items = append(page.Items, it)
 	}
@@ -139,7 +140,7 @@ type Preference struct {
 }
 
 func (s Store) Preferences(ctx context.Context, v Viewer) ([]Preference, error) {
-	opts := EventOptions(v.Internal, v.ClientAdmin)
+	opts := EventOptions(v.Locale, v.Internal, v.ClientAdmin)
 	out := make([]Preference, len(opts))
 	idx := map[string]int{}
 	for i, o := range opts {
@@ -182,7 +183,7 @@ type PreferenceInput struct {
 // SetPreferences menyimpan pilihan saluran. Hanya jenis kejadian yang berlaku untuk user ini yang diterima.
 func (s Store) SetPreferences(ctx context.Context, v Viewer, in []PreferenceInput) error {
 	allowed := map[string]bool{}
-	for _, o := range EventOptions(v.Internal, v.ClientAdmin) {
+	for _, o := range EventOptions(v.Locale, v.Internal, v.ClientAdmin) {
 		allowed[o.Type] = true
 	}
 	for _, p := range in {

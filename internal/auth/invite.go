@@ -28,6 +28,7 @@ type invitationEmail struct {
 	Org   string `json:"org"`
 	Token string `json:"token"`
 	Days  int    `json:"days"`
+	Lang  string `json:"lang"`
 }
 
 type magicLinkEmail struct {
@@ -36,6 +37,7 @@ type magicLinkEmail struct {
 	Token   string `json:"token"`
 	Next    string `json:"next"`
 	Minutes int    `json:"minutes"`
+	Lang    string `json:"lang"`
 }
 
 // Invite membuat undangan baru untuk user (undangan lama yang masih terbuka dibatalkan) dan
@@ -67,9 +69,9 @@ func Invite(ctx context.Context, tx pgx.Tx, userID, sentBy string, minGap time.D
 			INSERT INTO invitations (user_id, token_hash, expires_at, sent_by)
 			VALUES ($1, $2, now() + make_interval(days => $3), NULLIF($4::text, '')::uuid)
 		)
-		SELECT u.email::text, u.name, COALESCE(o.name, '')
+		SELECT u.email::text, u.name, COALESCE(o.name, ''), u.locale
 		FROM users u LEFT JOIN organizations o ON o.id = u.organization_id
-		WHERE u.id = $1`, userID, HashToken(token), days, sentBy).Scan(&e.To, &e.Name, &e.Org)
+		WHERE u.id = $1`, userID, HashToken(token), days, sentBy).Scan(&e.To, &e.Name, &e.Org, &e.Lang)
 	if err != nil {
 		return err
 	}
@@ -107,7 +109,7 @@ func EmailJobs(m mail.Mailer, webOrigin string) map[string]jobs.Handler {
 			if err := json.Unmarshal(p, &e); err != nil {
 				return err
 			}
-			return m.Send(ctx, mail.Invitation(e.To, e.Name, e.Org, webOrigin+"/undangan?t="+e.Token, e.Days))
+			return m.Send(ctx, mail.Invitation(e.Lang, e.To, e.Name, e.Org, webOrigin+"/undangan?t="+e.Token, e.Days))
 		},
 		JobMagicLinkEmail: func(ctx context.Context, p json.RawMessage) error {
 			var e magicLinkEmail
@@ -118,7 +120,7 @@ func EmailJobs(m mail.Mailer, webOrigin string) map[string]jobs.Handler {
 			if e.Next != "" {
 				u += "&next=" + url.QueryEscape(e.Next)
 			}
-			return m.Send(ctx, mail.MagicLink(e.To, e.Name, u, e.Minutes))
+			return m.Send(ctx, mail.MagicLink(e.Lang, e.To, e.Name, u, e.Minutes))
 		},
 	}
 }
