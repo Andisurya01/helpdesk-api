@@ -421,6 +421,11 @@ func setProductAccess(ctx context.Context, tx pgx.Tx, actorID, orgID, userID str
 }
 
 func (s PgStore) UpdateUser(ctx context.Context, actorID, id string, in UserInput) error {
+	return s.updateUser(ctx, actorID, "", id, in)
+}
+
+// updateUser mengubah akun klien. onlyOrg terisi = pemanggil Admin Klien, akun harus milik PT itu.
+func (s PgStore) updateUser(ctx context.Context, actorID, onlyOrg, id string, in UserInput) error {
 	in.Normalize()
 	if err := in.Validate(true); err != nil {
 		return err
@@ -434,7 +439,7 @@ func (s PgStore) UpdateUser(ctx context.Context, actorID, id string, in UserInpu
 		err := tx.QueryRow(ctx, `
 			SELECT organization_id, email::text, status, google_sub IS NOT NULL
 			FROM users WHERE id = $1 AND user_type = 'client'`, id).Scan(&orgID, &oldEmail, &oldStatus, &hasGoogle)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && onlyOrg != "" && orgID != onlyOrg) {
 			return ErrNotFound
 		}
 		if err != nil {
