@@ -62,11 +62,11 @@ func seedData(t *testing.T, tx pgx.Tx) seed {
 	s.cpB = one(t, tx, `INSERT INTO client_products (organization_id, product_id) VALUES ($1, $2) RETURNING id`, orgB, p1)
 
 	internal := func(email, role string) Actor {
-		id := one(t, tx, `INSERT INTO users (email, name, user_type, internal_role, status) VALUES ($1, $1, 'internal', $2, 'active') RETURNING id`, email, role)
+		id := one(t, tx, `INSERT INTO users (email, name, user_type, internal_role, status) VALUES ($1::text, $1::text, 'internal', $2, 'active') RETURNING id`, email, role)
 		return Actor{UserID: id, Internal: true, InternalRole: role}
 	}
 	client := func(email, org, role string) Actor {
-		id := one(t, tx, `INSERT INTO users (email, name, user_type, organization_id, client_role, status) VALUES ($1, $1, 'client', $2, $3, 'active') RETURNING id`, email, org, role)
+		id := one(t, tx, `INSERT INTO users (email, name, user_type, organization_id, client_role, status) VALUES ($1::text, $1::text, 'client', $2, $3, 'active') RETURNING id`, email, org, role)
 		return Actor{UserID: id, ClientRole: role}
 	}
 	s.superAdmin = internal("sa@tes.id", "super_admin")
