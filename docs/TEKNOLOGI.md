@@ -18,7 +18,7 @@ Prinsip: **pakai stack KCE** (Go + Fiber + sqlc + PostgreSQL, Next.js + shadcn/u
 
 | Repo | Isi |
 | --- | --- |
-| `helpdesk-api` | Backend Go: REST API, WebSocket, worker latar, cron, dalam satu binary. Folder `docs/` (PRD, skema, teknologi, tampilan) pindah ke sini saat repo dibuat |
+| `helpdesk-api` | Backend Go: REST API, stream notifikasi (SSE), worker latar, cron, dalam satu binary. Folder `docs/` (PRD, skema, teknologi, tampilan) pindah ke sini saat repo dibuat |
 | `helpdesk-web` | Frontend Next.js: portal klien dan panel internal dalam satu aplikasi, dibedakan dari peran user. Widget lapor masalah (fase 4) menjadi folder `widget/` dengan build Vite sendiri |
 
 Kontrak antara keduanya: dokumentasi OpenAPI dari `helpdesk-api`, tipe TypeScript di `helpdesk-web` dibuat dari dokumen itu.
@@ -29,7 +29,7 @@ Kontrak antara keduanya: dokumentasi OpenAPI dari `helpdesk-api`, tipe TypeScrip
 | --- | --- | --- |
 | Go 1.27 | Bahasa | Versi terpasang di laptop |
 | Fiber v2 | Framework HTTP | Sama dengan KCE |
-| `gofiber/websocket` | Siaran `DATA_CHANGED` real-time ke semua layar | Pola sama dengan KCE, tanpa polling. Fan-out antar proses lewat PostgreSQL `LISTEN/NOTIFY` bila nanti lebih dari satu instance |
+| Server-Sent Events (`/notifications/stream`) + PostgreSQL `LISTEN/NOTIFY` | Notifikasi real-time ke semua layar | Tanpa polling dan tanpa dependensi baru: trigger di tabel `notifications` memanggil `pg_notify` setelah commit, API meneruskannya ke browser. Satu arah sudah cukup (browser hanya menerima sinyal); otomatis jalan bila nanti lebih dari satu instance |
 | PostgreSQL 18 | Database | Ekstensi `citext`, `pg_trgm`, `btree_gist`; `uuidv7()` bawaan PG 18 |
 | pgx v5 + sqlc | Driver dan query bertipe | Sama dengan KCE (`sql/schema`, `sql/query`) |
 | goose | Migrasi skema | Dijalankan lewat perintah terpisah, bukan otomatis saat API start |

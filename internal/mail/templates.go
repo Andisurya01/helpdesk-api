@@ -60,3 +60,15 @@ func MagicLink(to, name, url string, minutes int) Message {
 		Footer: fmt.Sprintf("Tautan berlaku %d menit dan hanya bisa dipakai sekali. Abaikan email ini bila Anda tidak memintanya; akun Anda tetap aman.", minutes),
 	})
 }
+
+// TicketDigest: satu email untuk beberapa kejadian di satu tiket (digabung per 5 menit).
+func TicketDigest(to, name, ticketNo, title string, lines []string, url string) Message {
+	subject := fmt.Sprintf("[%s] %s", ticketNo, title)
+	return render(to, subject, view{
+		Title:  ticketNo + " · " + title,
+		Lines:  append([]string{fmt.Sprintf("Halo %s,", name)}, lines...),
+		Button: "Buka tiket",
+		URL:    url,
+		Footer: "Anda menerima email ini karena terlibat di tiket ini. Jenis notifikasi bisa diatur di halaman Profil.",
+	})
+}

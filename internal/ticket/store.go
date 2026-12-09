@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"helpdesk-api/internal/notify"
 	"helpdesk-api/internal/storage"
 )
 
@@ -355,7 +356,10 @@ func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput, files ...N
 		if cleanup, err = s.saveFiles(ctx, tx, prepared, id, nil, a.UserID, "public"); err != nil {
 			return err
 		}
-		return addEvent(ctx, tx, id, a.UserID, "created", nil, map[string]any{"status": "new"}, true)
+		if err := addEvent(ctx, tx, id, a.UserID, "created", nil, map[string]any{"status": "new"}, true); err != nil {
+			return err
+		}
+		return notify.Emit(ctx, tx, notify.Event{Type: notify.TicketCreated, TicketID: id, ActorID: a.UserID})
 	})
 	if err != nil {
 		cleanup()
@@ -520,7 +524,12 @@ func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo, body string,
 			return err
 		}
 		if internal {
-			_, err = tx.Exec(ctx, `UPDATE tickets SET updated_at = now() WHERE id = $1`, id)
+			if _, err = tx.Exec(ctx, `UPDATE tickets SET updated_at = now() WHERE id = $1`, id); err != nil {
+				return err
+			}
+			return notify.Emit(ctx, tx, notify.Event{Type: notify.InternalNote, TicketID: id, ActorID: a.UserID, Excerpt: body})
+		}
+		if err := notify.Emit(ctx, tx, notify.Event{Type: notify.Reply, TicketID: id, ActorID: a.UserID, Excerpt: body}); err != nil {
 			return err
 		}
 		// Jawaban klien saat tim menunggu info mengembalikan giliran ke tim.
@@ -594,7 +603,11 @@ func (s PgStore) ChangeStatus(ctx context.Context, a Actor, ticketNo string, in 
 		if rule.CloseReason != "" {
 			newVal["reason"] = rule.CloseReason
 		}
-		return addEvent(ctx, tx, id, a.UserID, "status_changed", map[string]any{"status": from}, newVal, true)
+		if err := addEvent(ctx, tx, id, a.UserID, "status_changed", map[string]any{"status": from}, newVal, true); err != nil {
+			return err
+		}
+		return notify.Emit(ctx, tx, notify.Event{Type: notify.StatusChanged, TicketID: id, ActorID: a.UserID,
+			OldStatus: from, NewStatus: to, Excerpt: note})
 	})
 }
 
@@ -648,7 +661,13 @@ func (s PgStore) Assign(ctx context.Context, a Actor, ticketNo string, assigneeI
 		if _, err := tx.Exec(ctx, `UPDATE tickets SET assignee_id = $2, updated_at = now() WHERE id = $1`, t.ID, assigneeID); err != nil {
 			return err
 		}
-		return addEvent(ctx, tx, t.ID, a.UserID, "assigned", map[string]any{"assigneeId": t.AssigneeID}, map[string]any{"assigneeId": assigneeID}, false)
+		if err := addEvent(ctx, tx, t.ID, a.UserID, "assigned", map[string]any{"assigneeId": t.AssigneeID}, map[string]any{"assigneeId": assigneeID}, false); err != nil {
+			return err
+		}
+		if assigneeID == nil {
+			return nil
+		}
+		return notify.Emit(ctx, tx, notify.Event{Type: notify.Assigned, TicketID: t.ID, ActorID: a.UserID, AssigneeID: *assigneeID})
 	})
 }
 

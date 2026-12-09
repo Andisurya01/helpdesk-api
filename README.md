@@ -19,8 +19,9 @@ internal/account/   profil user yang sedang login (/me/profile)
 internal/ticket/    modul tiket: buat, daftar, detail, percakapan, lampiran, alur status, assign
 internal/jobs/      antrean kerja latar di tabel jobs (FOR UPDATE SKIP LOCKED, retry bertahap)
 internal/mail/      kirim email (driver log atau SMTP) dan template email
+internal/notify/    notifikasi tiket: penerima, lonceng, preferensi, email gabungan 5 menit, stream SSE
 internal/storage/   penyimpanan file lampiran (disk lokal STORAGE_DIR, bisa diganti S3-compatible)
-sql/migrations/     skema database (00001–00006), sumber yang sama untuk sqlc
+sql/migrations/     skema database (00001–00007), sumber yang sama untuk sqlc
 sql/queries/        query sqlc per modul
 scripts/            skrip bantu lokal
 ```

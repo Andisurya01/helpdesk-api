@@ -20,6 +20,7 @@ import (
 	"helpdesk-api/internal/jobs"
 	"helpdesk-api/internal/mail"
 	"helpdesk-api/internal/master"
+	"helpdesk-api/internal/notify"
 	"helpdesk-api/internal/server"
 	"helpdesk-api/internal/storage"
 	"helpdesk-api/internal/ticket"
@@ -81,6 +82,18 @@ func run() error {
 		Signer:         ticket.Signer{Key: signingKey(cfg.EncryptionKey, log), BaseURL: cfg.PublicURL, TTL: time.Hour},
 		Files:          files,
 	}
+	notifyStore := notify.Store{DB: pool}
+	ticketHandler.OnView = func(ctx context.Context, userID, ticketNo string) {
+		if err := notifyStore.MarkTicketRead(ctx, userID, ticketNo); err != nil {
+			log.Warn("notifikasi: gagal menandai dibaca", "err", err)
+		}
+	}
+	hub := notify.NewHub()
+	notifyHandler := &notify.Handler{Store: notifyStore, Hub: hub, RequireSession: authHandler.RequireSession, Session: auth.Current,
+		SessionValid: func(ctx context.Context, token string) bool {
+			su, err := authHandler.Service.Store.SessionByToken(ctx, auth.HashToken(token))
+			return err != nil || su != nil // error database sesaat: jangan putuskan stream
+		}}
 	masterHandler := &master.Handler{Store: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
 
 	portalHandler := &master.PortalHandler{Store: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
@@ -88,19 +101,22 @@ func run() error {
 
 	app := server.New(server.Deps{DB: pool, Log: log, WebOrigin: cfg.WebOrigin, Version: version,
 		BodyLimit: int(maxFile)*ticket.MaxFilesPerSend + 1<<20,
-		Modules:   []server.Module{authHandler, ticketHandler, masterHandler, portalHandler, accountHandler}})
+		Modules:   []server.Module{authHandler, ticketHandler, masterHandler, portalHandler, accountHandler, notifyHandler}})
 
-	// Antrean kerja latar: email undangan dan magic link (berikutnya: notifikasi).
+	// Antrean kerja latar: email undangan, magic link, dan notifikasi tiket.
 	var mailer mail.Mailer = mail.LogMailer{Log: log}
 	if cfg.EmailDriver == "smtp" {
 		mailer = mail.SMTPMailer{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Pass: cfg.SMTPPass,
 			From: cfg.EmailFrom, FromName: mail.AppName}
 	}
-	worker := &jobs.Worker{DB: pool, Log: log, Handlers: auth.EmailJobs(mailer, cfg.WebOrigin),
+	handlers := auth.EmailJobs(mailer, cfg.WebOrigin)
+	handlers[notify.JobEmail] = notify.EmailJob(pool, mailer, cfg.WebOrigin)
+	worker := &jobs.Worker{DB: pool, Log: log, Handlers: handlers,
 		Secret: map[string]bool{auth.JobInvitationEmail: true, auth.JobMagicLinkEmail: true}}
 	workerDone := make(chan struct{})
 	go func() { worker.Run(ctx); close(workerDone) }()
-	defer func() { stop(); <-workerDone }()
+	go hub.Listen(ctx, pool, log)
+	defer func() { stop(); <-workerDone; <-hub.Done() }()
 
 	errCh := make(chan error, 1)
 	go func() {

@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +25,8 @@ type Handler struct {
 	// Signer membuat URL unduhan lampiran; Files tempat file dibaca saat diunduh.
 	Signer Signer
 	Files  storage.Storage
+	// OnView dipanggil setelah detail tiket dibuka (menandai notifikasi tiket itu sebagai dibaca).
+	OnView func(ctx context.Context, userID, ticketNo string)
 }
 
 func (h *Handler) Mount(app *fiber.App) {
@@ -129,6 +132,9 @@ func (h *Handler) get(c *fiber.Ctx) error {
 		return h.fail(c, err)
 	}
 	h.Signer.signAll(d)
+	if h.OnView != nil {
+		h.OnView(c.UserContext(), h.actor(c).UserID, d.TicketNo)
+	}
 	return noStore(c).JSON(d)
 }
 

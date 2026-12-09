@@ -35,6 +35,20 @@ func Enqueue(ctx context.Context, db Execer, kind string, payload any) error {
 	return err
 }
 
+// EnqueueOnce menjadwalkan pekerjaan delaySeconds dari sekarang, kecuali sudah ada pekerjaan tertunda
+// dengan dedupeKey yang sama (dipakai untuk menggabungkan beberapa kejadian jadi satu email).
+func EnqueueOnce(ctx context.Context, db Execer, kind string, payload any, dedupeKey string, delaySeconds int) error {
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(ctx, `
+		INSERT INTO jobs (kind, payload, dedupe_key, run_at) VALUES ($1, $2, $3, now() + make_interval(secs => $4))
+		ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL AND done_at IS NULL AND failed_at IS NULL DO NOTHING`,
+		kind, b, dedupeKey, delaySeconds)
+	return err
+}
+
 // Handler mengerjakan satu pekerjaan. Error = dicoba lagi nanti (sampai max_attempts).
 type Handler func(ctx context.Context, payload json.RawMessage) error
 
