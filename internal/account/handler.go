@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
+	_ "time/tzdata" // daftar zona waktu ikut di binary, tidak tergantung OS server
 	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v2"
@@ -21,6 +23,28 @@ type DBTX interface {
 
 type ProfileInput struct {
 	Name string `json:"name"`
+	// Locale dan Timezone boleh kosong = tidak diubah.
+	Locale   string `json:"locale"`
+	Timezone string `json:"timezone"`
+}
+
+// Validate mengembalikan pesan per kolom (kosong = valid).
+func (in *ProfileInput) Validate() map[string]string {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Timezone = strings.TrimSpace(in.Timezone)
+	errs := map[string]string{}
+	if n := utf8.RuneCountInString(in.Name); n < 2 || n > 100 {
+		errs["name"] = "Nama 2–100 karakter"
+	}
+	if in.Locale != "" && in.Locale != "id" && in.Locale != "en" {
+		errs["locale"] = "Pilih Bahasa Indonesia atau English"
+	}
+	if in.Timezone != "" {
+		if _, err := time.LoadLocation(in.Timezone); err != nil || (in.Timezone != "UTC" && !strings.Contains(in.Timezone, "/")) {
+			errs["timezone"] = "Zona waktu tidak dikenal"
+		}
+	}
+	return errs
 }
 
 type Handler struct {
@@ -38,10 +62,9 @@ func (h *Handler) updateProfile(c *fiber.Ctx) error {
 	if err := c.BodyParser(&in); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Format data tidak dikenali")
 	}
-	in.Name = strings.TrimSpace(in.Name)
-	if n := utf8.RuneCountInString(in.Name); n < 2 || n > 100 {
+	if errs := in.Validate(); len(errs) > 0 {
 		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{"error": fiber.Map{
-			"code": "validation_failed", "message": "Periksa kembali isian Anda", "fields": fiber.Map{"name": "Nama 2–100 karakter"},
+			"code": "validation_failed", "message": "Periksa kembali isian Anda", "fields": errs,
 		}})
 	}
 	su := h.Session(c)
@@ -51,20 +74,39 @@ func (h *Handler) updateProfile(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// UpdateProfile menyimpan nama dan mencatatnya di audit log (nama lama ikut dicatat).
+// UpdateProfile menyimpan nama, bahasa, dan zona waktu, lalu mencatat yang berubah di audit log.
 func UpdateProfile(ctx context.Context, db DBTX, userID string, in ProfileInput) error {
 	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-		var old string
-		if err := tx.QueryRow(ctx, `SELECT name FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&old); err != nil {
+		var old ProfileInput
+		if err := tx.QueryRow(ctx, `SELECT name, locale, timezone FROM users WHERE id = $1 FOR UPDATE`, userID).
+			Scan(&old.Name, &old.Locale, &old.Timezone); err != nil {
 			return err
 		}
-		if old == in.Name {
+		next := in
+		if next.Locale == "" {
+			next.Locale = old.Locale
+		}
+		if next.Timezone == "" {
+			next.Timezone = old.Timezone
+		}
+		if next == old {
 			return nil
 		}
-		if _, err := tx.Exec(ctx, `UPDATE users SET name = $2, updated_at = now() WHERE id = $1`, userID, in.Name); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE users SET name = $2, locale = $3, timezone = $4, updated_at = now() WHERE id = $1`,
+			userID, next.Name, next.Locale, next.Timezone); err != nil {
 			return err
 		}
-		details, _ := json.Marshal(map[string]any{"old": old, "new": in.Name})
+		changes := map[string]any{}
+		if old.Name != next.Name {
+			changes["name"] = map[string]string{"old": old.Name, "new": next.Name}
+		}
+		if old.Locale != next.Locale {
+			changes["locale"] = map[string]string{"old": old.Locale, "new": next.Locale}
+		}
+		if old.Timezone != next.Timezone {
+			changes["timezone"] = map[string]string{"old": old.Timezone, "new": next.Timezone}
+		}
+		details, _ := json.Marshal(changes)
 		_, err := tx.Exec(ctx, `
 			INSERT INTO audit_logs (actor_id, organization_id, action, target_type, target_id, details)
 			SELECT $1, organization_id, 'profile.update', 'user', $1, $2 FROM users WHERE id = $1`, userID, details)

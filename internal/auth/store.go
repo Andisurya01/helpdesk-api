@@ -41,6 +41,7 @@ type SessionUser struct {
 	InternalRole *string `json:"internalRole"`
 	ClientRole   *string `json:"clientRole"`
 	Locale       string  `json:"locale"`
+	Timezone     string  `json:"timezone"`
 	OrgID        *string `json:"-"`
 	OrgCode      *string `json:"-"`
 	OrgName      *string `json:"-"`
@@ -121,7 +122,7 @@ func (s PgStore) CompleteLogin(ctx context.Context, p CompleteLogin) error {
 func (s PgStore) SessionByToken(ctx context.Context, tokenHash []byte) (*SessionUser, error) {
 	var u SessionUser
 	err := s.DB.QueryRow(ctx, `
-		SELECT s.id, u.id, u.email::text, u.name, u.avatar_url, u.user_type, u.internal_role, u.client_role, u.locale,
+		SELECT s.id, u.id, u.email::text, u.name, u.avatar_url, u.user_type, u.internal_role, u.client_role, u.locale, u.timezone,
 		       o.id, o.code, o.name
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
@@ -132,7 +133,7 @@ func (s PgStore) SessionByToken(ctx context.Context, tokenHash []byte) (*Session
 		  AND u.status = 'active'
 		  AND (o.id IS NULL OR o.status = 'active')`, tokenHash,
 	).Scan(&u.SessionID, &u.UserID, &u.Email, &u.Name, &u.AvatarURL, &u.UserType, &u.InternalRole, &u.ClientRole,
-		&u.Locale, &u.OrgID, &u.OrgCode, &u.OrgName)
+		&u.Locale, &u.Timezone, &u.OrgID, &u.OrgCode, &u.OrgName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

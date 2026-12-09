@@ -52,4 +52,38 @@ func TestUpdateProfile(t *testing.T) {
 	if audits != 1 {
 		t.Fatalf("audit mau tetap 1, dapat %d", audits)
 	}
+
+	// Bahasa dan zona waktu; kosong = tidak diubah.
+	if err := UpdateProfile(ctx, tx, id, ProfileInput{Name: "Nama Baru", Locale: "en", Timezone: "Asia/Makassar"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpdateProfile(ctx, tx, id, ProfileInput{Name: "Nama Baru"}); err != nil {
+		t.Fatal(err)
+	}
+	var locale, tz string
+	_ = tx.QueryRow(ctx, `SELECT locale, timezone FROM users WHERE id = $1`, id).Scan(&locale, &tz)
+	_ = tx.QueryRow(ctx, `SELECT count(*) FROM audit_logs WHERE actor_id = $1 AND action = 'profile.update'`, id).Scan(&audits)
+	if locale != "en" || tz != "Asia/Makassar" || audits != 2 {
+		t.Fatalf("bahasa %q, zona %q, audit %d", locale, tz, audits)
+	}
+}
+
+func TestValidasiProfil(t *testing.T) {
+	cases := []struct {
+		in  ProfileInput
+		bad string
+	}{
+		{ProfileInput{Name: "Budi", Locale: "id", Timezone: "Asia/Jakarta"}, ""},
+		{ProfileInput{Name: "Budi"}, ""},
+		{ProfileInput{Name: "B"}, "name"},
+		{ProfileInput{Name: "Budi", Locale: "fr"}, "locale"},
+		{ProfileInput{Name: "Budi", Timezone: "Mars/Olympus"}, "timezone"},
+		{ProfileInput{Name: "Budi", Timezone: "Local"}, "timezone"},
+	}
+	for _, c := range cases {
+		errs := c.in.Validate()
+		if c.bad == "" && len(errs) > 0 || c.bad != "" && errs[c.bad] == "" {
+			t.Errorf("%+v: %v", c.in, errs)
+		}
+	}
 }
