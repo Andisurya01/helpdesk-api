@@ -67,7 +67,7 @@ func outOfHoursReply(ctx context.Context, tx pgx.Tx, ticketID, reporterID string
 
 // loadExtras dipanggil Get setelah data utama terbaca.
 func loadExtras(ctx context.Context, db DBTX, a Actor, d *Detail) error {
-	for _, f := range []func(context.Context, DBTX, Actor, *Detail) error{loadContract, loadEstimate, loadFollowUp, loadAffected, loadWorkbench, loadCustomValues, loadRelations} {
+	for _, f := range []func(context.Context, DBTX, Actor, *Detail) error{loadContract, loadEstimate, loadFollowUp, loadAffected, loadWorkbench, loadCustomValues, loadRelations, loadRelease} {
 		if err := f(ctx, db, a, d); err != nil {
 			return err
 		}

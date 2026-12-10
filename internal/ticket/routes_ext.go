@@ -19,4 +19,6 @@ func (h *Handler) mountExt(g fiber.Router) {
 	g.Post("/:no/links", h.addRelated)
 	g.Delete("/:no/links/:other", h.removeRelated)
 	g.Post("/:no/merge", h.merge)
+	g.Put("/:no/release", h.ticketRelease)
+	g.Get("/:no/releases", h.ticketReleaseOptions)
 }

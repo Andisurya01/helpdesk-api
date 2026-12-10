@@ -38,10 +38,10 @@ func TestEventOptionsDuaBahasa(t *testing.T) {
 			}
 		}
 	}
-	if n := len(EventOptions("en", false, false)); n != 3 {
-		t.Errorf("klien biasa: %d pilihan, mau 3", n)
+	if n := len(EventOptions("en", false, false)); n != 7 {
+		t.Errorf("klien biasa: %d pilihan, mau 7", n)
 	}
-	if got := EventOptions("en", false, true)[3].Label; got != "Company activity" {
+	if got := EventOptions("en", false, true)[7].Label; got != "Company activity" {
 		t.Errorf("Admin Klien: %q", got)
 	}
 }

@@ -218,6 +218,8 @@ type Permissions struct {
 	Relate bool `json:"relate"` // tautkan/lepas tiket Terkait
 	Merge  bool `json:"merge"`  // gabungkan tiket ini ke tiket utama
 	Issue  bool `json:"issue"`  // tautkan/lepas Issue Induk
+	// Release: internal, pilih/lepas rilis tiket.
+	Release bool `json:"release"`
 }
 
 type Detail struct {
@@ -251,6 +253,8 @@ type Detail struct {
 	Issue      *IssueRef   `json:"issue,omitempty"`
 	MergedInto *TicketRef  `json:"mergedInto"`
 	MergedFrom []TicketRef `json:"mergedFrom"`
+	// Release: rilis tiket; klien hanya menerimanya setelah terpasang di production PT-nya.
+	Release *ReleaseRef `json:"release,omitempty"`
 }
 
 var ErrNotFound = errors.New("tiket tidak ditemukan")

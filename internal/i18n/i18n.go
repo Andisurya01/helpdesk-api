@@ -256,6 +256,19 @@ var en = map[string]string{
 	"Tiket utama sudah ditutup":                         "The main ticket is already closed",
 	"Tiket utama harus dari PT dan produk yang sama. Untuk PT lain, pakai Issue Induk.": "The main ticket must be from the same company and product. For other companies, use a parent issue.",
 	"Tiket utama sudah digabung ke tiket lain":                                          "The main ticket has already been merged into another ticket",
+	// Fase 3: rilis dan changelog.
+	"Isi nomor versi": "Enter a version number",
+	"Versi maksimal 40 karakter tanpa spasi, mis. v1.4.0":                     "Version: at most 40 characters without spaces, e.g. v1.4.0",
+	"Catatan rilis terlalu panjang":                                           "Release notes are too long",
+	"Status rilis tidak dikenal":                                              "Unknown release status",
+	"Versi ini sudah ada untuk produk ini":                                    "This version already exists for this product",
+	"Rilis sudah terpasang di PT. Versi dan status tidak bisa diubah lagi.":   "This release is already deployed to a company. Its version and status can no longer be changed.",
+	"Rilis yang sudah terpasang tidak bisa dihapus":                           "A deployed release can't be deleted",
+	"Rilis tidak ditemukan":                                                   "Release not found",
+	"Tiket sudah terpasang di production lewat rilisnya, tidak bisa dipindah": "The ticket is already in production through its release and can't be moved",
+	"Tiket harus dari produk yang sama dengan rilis":                          "The ticket must be for the same product as the release",
+	"Pilih PT tempat rilis dipasang":                                          "Choose the company where the release is deployed",
+	"Rilis ini sudah terpasang di PT tersebut":                                "This release is already deployed to that company",
 }
 
 // Teks dengan isian (nama file, angka, kode).

@@ -47,6 +47,7 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Get("/:no/assignees", h.assignees)
 	h.mountExt(g)
 	h.mountIssues(app)
+	h.mountReleases(app)
 
 	app.Get("/announcements/active", h.RequireSession, h.activeAnnouncements)
 	app.Get("/labels", h.RequireSession, h.labels)
