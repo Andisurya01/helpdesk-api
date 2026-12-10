@@ -15,10 +15,13 @@ import (
 
 	"helpdesk-api/internal/auth"
 	"helpdesk-api/internal/i18n"
+	"helpdesk-api/internal/telegram"
+	"helpdesk-api/internal/webpush"
 )
 
 type DBTX interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
@@ -52,10 +55,14 @@ type Handler struct {
 	DB             DBTX
 	RequireSession fiber.Handler
 	Session        func(c *fiber.Ctx) *auth.SessionUser
+	// Push dan Telegram: nil bila salurannya belum dikonfigurasi.
+	Push     *webpush.VAPID
+	Telegram *telegram.Bot
 }
 
 func (h *Handler) Mount(app *fiber.App) {
 	app.Put("/me/profile", h.RequireSession, h.updateProfile)
+	h.mountChannels(app)
 }
 
 func (h *Handler) updateProfile(c *fiber.Ctx) error {

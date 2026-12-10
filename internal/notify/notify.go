@@ -57,6 +57,17 @@ type Payload struct {
 	Excerpt       string `json:"excerpt,omitempty"`
 	OldStatus     string `json:"oldStatus,omitempty"`
 	Status        string `json:"status,omitempty"`
+	// Isian notifikasi langsung (direct.go).
+	Kind  string  `json:"kind,omitempty"`
+	Org   string  `json:"org,omitempty"`
+	Days  int     `json:"days,omitempty"`
+	Date  string  `json:"date,omitempty"` // YYYY-MM-DD
+	Used  float64 `json:"used,omitempty"`
+	Total float64 `json:"total,omitempty"`
+	Unit  string  `json:"unit,omitempty"` // ticket | hour
+	Href  string  `json:"href,omitempty"` // tujuan bila bukan halaman tiket
+	// TitleEN: judul versi Inggris untuk notifikasi yang isinya dua bahasa (pengumuman).
+	TitleEN string `json:"titleEn,omitempty"`
 }
 
 // defaultOn: saluran yang aktif bila user belum mengatur preferensinya.
@@ -143,6 +154,13 @@ func Emit(ctx context.Context, tx pgx.Tx, e Event) error {
 			return err
 		}
 		add(assigneeID, StatusChanged)
+		// Estimasi menunggu keputusan: hanya Admin Klien yang bisa menyetujui, jadi mereka ikut diberi tahu.
+		if e.NewStatus == "awaiting_approval" {
+			if err := addQuery(StatusChanged, `
+				SELECT id::text FROM users WHERE organization_id = $1 AND client_role = 'admin' AND status = 'active'`, orgID); err != nil {
+				return err
+			}
+		}
 	case Assigned:
 		internalOnly = true
 		add(&e.AssigneeID, Assigned)

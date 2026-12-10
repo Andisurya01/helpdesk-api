@@ -3,7 +3,8 @@ package ticket
 import "slices"
 
 // Perpindahan status yang boleh dilakukan tim internal (PRD: Alur status).
-// Estimasi → Menunggu Persetujuan sengaja belum ada: butuh form estimasi (fase 2).
+// Estimasi → Menunggu Persetujuan lewat form estimasi (SubmitEstimate); Menunggu Persetujuan → Dikerjakan/Dibatalkan
+// lewat keputusan Admin Klien (Decide). Estimasi → Dikerjakan hanya untuk kontrak mode gratis, dengan alasan.
 var internalTransitions = map[string][]string{
 	"new":               {"triage", "need_info", "estimating", "in_progress", "resolved", "cancelled"},
 	"triage":            {"need_info", "estimating", "in_progress", "resolved", "cancelled"},
@@ -54,7 +55,14 @@ func CheckTransition(a Actor, from, to, cancelReason string) TransitionRule {
 	}
 
 	// Klien: Pemantau tidak bisa mengubah apa pun.
-	if !a.CanWrite() || IsClosed(from) {
+	if !a.CanWrite() {
+		return TransitionRule{}
+	}
+	// Buka kembali tiket Selesai (batas hari diperiksa di store: auto.reopen_window_days).
+	if from == "resolved" && to == "triage" {
+		return TransitionRule{Allowed: true, NoteRequired: true}
+	}
+	if IsClosed(from) {
 		return TransitionRule{}
 	}
 	switch {

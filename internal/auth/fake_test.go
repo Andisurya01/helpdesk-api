@@ -62,6 +62,12 @@ func (s *fakeStore) SessionByToken(_ context.Context, h []byte) (*SessionUser, e
 
 func (s *fakeStore) TouchSession(context.Context, string) error { return nil }
 
+func (s *fakeStore) StartViewAs(context.Context, string, string) (*string, bool, error) {
+	return nil, false, nil
+}
+
+func (s *fakeStore) StopViewAs(context.Context, string) error { return nil }
+
 func (s *fakeStore) RevokeSession(_ context.Context, h []byte) (*string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

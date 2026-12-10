@@ -11,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
+	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/oauth2"
 	"helpdesk-api/internal/i18n"
 )
@@ -51,6 +52,8 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Get("/google/callback", h.googleCallback)
 	g.Post("/logout", h.logout)
 	g.Get("/me", h.RequireSession, h.me)
+	g.Post("/view-as", h.RequireSession, h.startViewAs)
+	g.Delete("/view-as", h.RequireSession, h.stopViewAs)
 	h.mountLinks(g)
 	if h.DevLogin {
 		g.Get("/dev/login", h.devLogin)
@@ -183,7 +186,69 @@ func (h *Handler) RequireSession(c *fiber.Ctx) error {
 	}
 	c.Locals(localsKey, su)
 	c.Locals(i18n.LocalsKey, su.Locale)
+	if su.ViewAs != nil && !readOnlyAllowed(c) {
+		return fiber.NewError(fiber.StatusForbidden, "Mode lihat sebagai klien hanya untuk melihat. Keluar dari mode ini untuk mengubah data.")
+	}
 	return c.Next()
+}
+
+// readOnlyAllowed: selama "Lihat sebagai klien", hanya request baca dan keluar dari mode itu yang diterima.
+func readOnlyAllowed(c *fiber.Ctx) bool {
+	switch c.Method() {
+	case fiber.MethodGet, fiber.MethodHead, fiber.MethodOptions:
+		return true
+	}
+	return c.Method() == fiber.MethodDelete && c.Path() == "/auth/view-as"
+}
+
+type viewAsInput struct {
+	UserID string `json:"userId"`
+}
+
+// startViewAs: Super Admin membuka portal persis seperti user klien tertentu (PRD: Lihat sebagai klien).
+func (h *Handler) startViewAs(c *fiber.Ctx) error {
+	su := Current(c)
+	if su.UserType != "internal" || deref(su.InternalRole) != "super_admin" {
+		return fiber.NewError(fiber.StatusForbidden, "Hanya Super Admin yang bisa melihat sebagai klien")
+	}
+	var in viewAsInput
+	if err := c.BodyParser(&in); err != nil || in.UserID == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "Pilih user klien")
+	}
+	orgID, ok, err := h.Service.Store.StartViewAs(c.UserContext(), su.SessionID, in.UserID)
+	if err != nil {
+		if isInvalidUUID(err) {
+			return fiber.NewError(fiber.StatusNotFound, "User klien tidak ditemukan atau tidak aktif")
+		}
+		return err
+	}
+	if !ok {
+		return fiber.NewError(fiber.StatusNotFound, "User klien tidak ditemukan atau tidak aktif")
+	}
+	if err := h.Service.Store.Audit(c.UserContext(), AuditEntry{ActorID: &su.UserID, ViewAsID: &in.UserID, OrgID: orgID,
+		Action: "user.view_as", IP: c.IP()}); err != nil {
+		return err
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *Handler) stopViewAs(c *fiber.Ctx) error {
+	su := Current(c)
+	if su.ViewAs == nil {
+		return c.SendStatus(fiber.StatusNoContent)
+	}
+	if err := h.Service.Store.StopViewAs(c.UserContext(), su.SessionID); err != nil {
+		return err
+	}
+	_ = h.Service.Store.Audit(c.UserContext(), AuditEntry{ActorID: &su.ViewAs.ByID, ViewAsID: &su.UserID, OrgID: su.OrgID,
+		Action: "user.view_as_end", IP: c.IP()})
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// isInvalidUUID: id dari klien bukan UUID (Postgres 22P02).
+func isInvalidUUID(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "22P02"
 }
 
 // Current mengembalikan user yang sedang login. Hanya dipanggil di rute yang memakai RequireSession.

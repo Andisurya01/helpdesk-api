@@ -37,6 +37,7 @@ type texts struct {
 	magicSubject, magicTitle, magicBody, magicButton string
 	magicFooter                                      string
 	digestButton, digestFooter                       string
+	noticeButton, noticeFooter                       string
 }
 
 var langs = map[string]texts{
@@ -57,6 +58,8 @@ var langs = map[string]texts{
 		magicFooter:         "Tautan berlaku %d menit dan hanya bisa dipakai sekali. Abaikan email ini bila Anda tidak memintanya; akun Anda tetap aman.",
 		digestButton:        "Buka tiket",
 		digestFooter:        "Anda menerima email ini karena terlibat di tiket ini. Jenis notifikasi bisa diatur di halaman Profil.",
+		noticeButton:        "Buka",
+		noticeFooter:        "Jenis notifikasi bisa diatur di halaman Profil.",
 	},
 	"en": {
 		copyHint:            "If the button doesn't work, copy this address into your browser:",
@@ -75,6 +78,8 @@ var langs = map[string]texts{
 		magicFooter:         "The link is valid for %d minutes and can only be used once. Ignore this email if you didn't ask for it; your account is still safe.",
 		digestButton:        "Open ticket",
 		digestFooter:        "You're receiving this email because you're involved in this ticket. You can choose notification types on your Profile page.",
+		noticeButton:        "Open",
+		noticeFooter:        "You can choose notification types on your Profile page.",
 	},
 }
 
@@ -137,6 +142,20 @@ func TicketDigest(lang, to, name, ticketNo, title string, lines []string, url st
 		Button:   t.digestButton,
 		URL:      url,
 		Footer:   t.digestFooter,
+		CopyHint: t.copyHint,
+	})
+}
+
+// Notice: email satu pemberitahuan tanpa tiket (mis. kontrak berakhir).
+func Notice(lang, to, name, title, line, url string) Message {
+	lang, t := textsFor(lang)
+	return render(to, title, view{
+		Lang:     lang,
+		Title:    title,
+		Lines:    []string{fmt.Sprintf(t.hello, name), line},
+		Button:   t.noticeButton,
+		URL:      url,
+		Footer:   t.noticeFooter,
 		CopyHint: t.copyHint,
 	})
 }

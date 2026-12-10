@@ -53,6 +53,10 @@ func one(t *testing.T, tx pgx.Tx, sql string, args ...any) string {
 // seedData: PT TA punya dua produk (A, A2), PT TB punya produk A juga.
 func seedData(t *testing.T, tx pgx.Tx) seed {
 	var s seed
+	// Balasan otomatis luar jam kerja bergantung jam saat tes berjalan; dimatikan di sini, diuji tersendiri di sla_test.go.
+	if _, err := tx.Exec(context.Background(), `UPDATE app_settings SET value = 'false' WHERE key = 'auto.out_of_hours_reply'`); err != nil {
+		t.Fatal(err)
+	}
 	orgA := one(t, tx, `INSERT INTO organizations (code, name) VALUES ('TA', 'PT Tes A') RETURNING id`)
 	orgB := one(t, tx, `INSERT INTO organizations (code, name) VALUES ('TB', 'PT Tes B') RETURNING id`)
 	p1 := one(t, tx, `INSERT INTO products (name, slug, kind) VALUES ('Kasir Tes', 'kasir-tes', 'own') RETURNING id`)
@@ -245,8 +249,9 @@ func TestAlurPercakapanDanStatus(t *testing.T) {
 	if d.Status != "resolved" || d.CloseReason == nil || *d.CloseReason != "client_confirmed" || d.ResolvedAt == nil {
 		t.Fatalf("tutup oleh klien salah: %+v", d)
 	}
-	if d.Permissions.Reply || len(d.Permissions.Transitions) != 0 {
-		t.Fatalf("klien tidak punya aksi di tiket selesai: %+v", d.Permissions)
+	// Fase 2: tiket Selesai hanya bisa dibuka kembali (dengan keterangan) atau diberi rating.
+	if d.Permissions.Reply || len(d.Permissions.Transitions) != 1 || d.Permissions.Transitions[0] != "triage" || !d.Permissions.Rate {
+		t.Fatalf("aksi klien di tiket selesai: %+v", d.Permissions)
 	}
 
 	// Riwayat: klien hanya melihat event yang ditandai untuk klien.

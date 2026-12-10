@@ -45,6 +45,14 @@ type SessionUser struct {
 	OrgID        *string `json:"-"`
 	OrgCode      *string `json:"-"`
 	OrgName      *string `json:"-"`
+	// ViewAs terisi bila Super Admin sedang memakai "Lihat sebagai klien": data di atas milik klien
+	// yang dilihat, sedangkan sesi tetap milik Super Admin. Mode ini hanya-baca.
+	ViewAs *ViewAs `json:"viewAs,omitempty"`
+}
+
+type ViewAs struct {
+	ByID   string `json:"-"`
+	ByName string `json:"byName"`
 }
 
 type CompleteLogin struct {
@@ -58,11 +66,12 @@ type CompleteLogin struct {
 }
 
 type AuditEntry struct {
-	ActorID *string
-	OrgID   *string
-	Action  string
-	Details map[string]any
-	IP      string
+	ActorID  *string
+	ViewAsID *string
+	OrgID    *string
+	Action   string
+	Details  map[string]any
+	IP       string
 }
 
 // Store adalah akses database untuk auth. Diimplementasikan PgStore; tes memakai versi palsu.
@@ -78,6 +87,8 @@ type Store interface {
 	TouchSession(ctx context.Context, sessionID string) error
 	RevokeSession(ctx context.Context, tokenHash []byte) (userID *string, err error)
 	Audit(ctx context.Context, e AuditEntry) error
+	StartViewAs(ctx context.Context, sessionID, targetID string) (orgID *string, ok bool, err error)
+	StopViewAs(ctx context.Context, sessionID string) error
 }
 
 // DBTX dipenuhi *pgxpool.Pool maupun pgx.Tx, jadi tes bisa berjalan di dalam transaksi yang di-rollback.
@@ -121,24 +132,33 @@ func (s PgStore) CompleteLogin(ctx context.Context, p CompleteLogin) error {
 
 func (s PgStore) SessionByToken(ctx context.Context, tokenHash []byte) (*SessionUser, error) {
 	var u SessionUser
+	var realID, realName string
 	err := s.DB.QueryRow(ctx, `
 		SELECT s.id, u.id, u.email::text, u.name, u.avatar_url, u.user_type, u.internal_role, u.client_role, u.locale, u.timezone,
-		       o.id, o.code, o.name
+		       o.id, o.code, o.name, r.id, r.name
 		FROM sessions s
-		JOIN users u ON u.id = s.user_id
+		JOIN users r ON r.id = s.user_id
+		-- Lihat sebagai klien: hanya untuk Super Admin, dan hanya selama klien itu masih aktif.
+		LEFT JOIN users v ON v.id = s.view_as_user_id AND r.internal_role = 'super_admin'
+		     AND v.user_type = 'client' AND v.status = 'active'
+		     AND EXISTS (SELECT 1 FROM organizations vo WHERE vo.id = v.organization_id AND vo.status = 'active')
+		JOIN users u ON u.id = COALESCE(v.id, r.id)
 		LEFT JOIN organizations o ON o.id = u.organization_id
 		WHERE s.token_hash = $1
 		  AND s.revoked_at IS NULL
 		  AND s.expires_at > now()
-		  AND u.status = 'active'
+		  AND r.status = 'active'
 		  AND (o.id IS NULL OR o.status = 'active')`, tokenHash,
 	).Scan(&u.SessionID, &u.UserID, &u.Email, &u.Name, &u.AvatarURL, &u.UserType, &u.InternalRole, &u.ClientRole,
-		&u.Locale, &u.Timezone, &u.OrgID, &u.OrgCode, &u.OrgName)
+		&u.Locale, &u.Timezone, &u.OrgID, &u.OrgCode, &u.OrgName, &realID, &realName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	if realID != u.UserID {
+		u.ViewAs = &ViewAs{ByID: realID, ByName: realName}
 	}
 	return &u, nil
 }
@@ -175,8 +195,31 @@ func (s PgStore) Audit(ctx context.Context, e AuditEntry) error {
 		details = []byte("{}")
 	}
 	_, err = s.DB.Exec(ctx, `
-		INSERT INTO audit_logs (actor_id, organization_id, action, details, ip)
-		VALUES ($1, $2, $3, $4, NULLIF($5::text, '')::inet)`,
-		e.ActorID, e.OrgID, e.Action, details, e.IP)
+		INSERT INTO audit_logs (actor_id, view_as_user_id, organization_id, action, details, ip)
+		VALUES ($1, $2, $3, $4, $5, NULLIF($6::text, '')::inet)`,
+		e.ActorID, e.ViewAsID, e.OrgID, e.Action, details, e.IP)
+	return err
+}
+
+// StartViewAs memasang klien yang dilihat pada sesi. ok=false bila target bukan user klien aktif
+// di PT aktif.
+func (s PgStore) StartViewAs(ctx context.Context, sessionID, targetID string) (*string, bool, error) {
+	var orgID string
+	err := s.DB.QueryRow(ctx, `
+		UPDATE sessions s SET view_as_user_id = u.id
+		FROM users u JOIN organizations o ON o.id = u.organization_id
+		WHERE s.id = $1 AND u.id = $2 AND u.user_type = 'client' AND u.status = 'active' AND o.status = 'active'
+		RETURNING o.id::text`, sessionID, targetID).Scan(&orgID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return &orgID, true, nil
+}
+
+func (s PgStore) StopViewAs(ctx context.Context, sessionID string) error {
+	_, err := s.DB.Exec(ctx, `UPDATE sessions SET view_as_user_id = NULL WHERE id = $1`, sessionID)
 	return err
 }

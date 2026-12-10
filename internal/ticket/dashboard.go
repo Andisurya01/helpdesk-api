@@ -3,10 +3,11 @@ package ticket
 // Dashboard dasar (PRD: Dashboard dan laporan; LAYAR-INTERNAL §3, LAYAR-PORTAL §2).
 // Semua angka memakai filter isolasi yang sama dengan daftar tiket (visible_client_products),
 // jadi developer hanya melihat PT/produk yang ditugaskan dan klien hanya PT-nya sendiri.
-// SLA, rating, kuota, dan kontrak menyusul di Fase 2.
+// Fase 2: kepatuhan SLA, tiket di luar kontrak, dan rating.
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -33,6 +34,14 @@ type InternalDashboard struct {
 	Unassigned      int `json:"unassigned"`
 	Urgent          int `json:"urgent"`
 	WaitingOnClient int `json:"waitingOnClient"`
+	// SLA: persentase target terpenuhi dalam periode (nil = belum ada tiket ber-SLA), dan tiket terbuka yang melewati target.
+	SLAFirstResponsePct *float64 `json:"slaFirstResponsePct"`
+	SLAResolutionPct    *float64 `json:"slaResolutionPct"`
+	SLAMeasured         int      `json:"slaMeasured"`
+	SLABreachedOpen     int      `json:"slaBreachedOpen"`
+	OutOfContractOpen   int      `json:"outOfContractOpen"`
+	RatingUp            int      `json:"ratingUp"`
+	RatingDown          int      `json:"ratingDown"`
 
 	Weeks       []WeekPoint    `json:"weeks"`
 	Orgs        []OrgRow       `json:"orgs"`
@@ -96,8 +105,10 @@ type ProductCard struct {
 	Version *string `json:"version"`
 	Active  int     `json:"active"`
 	Waiting int     `json:"waiting"`
-	// Outage: ada pengumuman gangguan aktif. Pengumuman menyusul di Fase 2, sementara selalu false.
+	// Outage: ada pengumuman gangguan (incident) aktif untuk produk ini.
 	Outage bool `json:"outage"`
+	// Contract: kontrak aktif dan sisa kuota, hanya untuk Admin Klien.
+	Contract *TicketContract `json:"contract,omitempty"`
 }
 
 func periodStart(ctx context.Context, db DBTX, period string) (string, time.Time, error) {
@@ -145,6 +156,31 @@ func (s PgStore) InternalDashboard(ctx context.Context, a Actor, f DashboardFilt
 		FROM tickets t WHERE `+scope, args).
 		Scan(&d.Created, &d.Resolved, &d.AvgResolutionMin, &d.Open, &d.Unassigned, &d.Urgent, &d.WaitingOnClient)
 	if err != nil {
+		return nil, err
+	}
+
+	err = s.DB.QueryRow(ctx, `
+		SELECT
+			100.0 * count(*) FILTER (WHERE t.created_at >= @from AND sla.first_responded_at IS NOT NULL AND NOT sla.first_response_breached)
+			      / NULLIF(count(*) FILTER (WHERE t.created_at >= @from AND (sla.first_responded_at IS NOT NULL OR sla.first_response_breached)), 0),
+			100.0 * count(*) FILTER (WHERE t.status = 'resolved' AND t.resolved_at >= @from AND NOT sla.resolution_breached)
+			      / NULLIF(count(*) FILTER (WHERE t.status = 'resolved' AND t.resolved_at >= @from), 0),
+			count(*) FILTER (WHERE t.created_at >= @from OR (t.status = 'resolved' AND t.resolved_at >= @from)),
+			count(*) FILTER (WHERE t.status NOT IN ('resolved', 'cancelled') AND (sla.first_response_breached OR sla.resolution_breached
+			      OR (sla.paused_at IS NULL AND (now() >= sla.resolution_due_at OR (sla.first_responded_at IS NULL AND now() >= sla.first_response_due_at)))))
+		FROM tickets t JOIN ticket_sla sla ON sla.ticket_id = t.id WHERE `+scope, args).
+		Scan(&d.SLAFirstResponsePct, &d.SLAResolutionPct, &d.SLAMeasured, &d.SLABreachedOpen)
+	if err != nil {
+		return nil, err
+	}
+	if err = s.DB.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE r.value = 'up'), count(*) FILTER (WHERE r.value = 'down')
+		FROM ticket_ratings r JOIN tickets t ON t.id = r.ticket_id WHERE `+scope+` AND r.created_at >= @from`, args).
+		Scan(&d.RatingUp, &d.RatingDown); err != nil {
+		return nil, err
+	}
+	if err = s.DB.QueryRow(ctx, `SELECT count(*) FROM tickets t WHERE `+scope+` AND t.contract_id IS NULL AND t.status NOT IN ('resolved', 'cancelled')`, args).
+		Scan(&d.OutOfContractOpen); err != nil {
 		return nil, err
 	}
 
@@ -287,7 +323,9 @@ func (s PgStore) ClientHome(ctx context.Context, a Actor) (*ClientHome, error) {
 		SELECT cp.id::text, p.name, cp.installed_version,
 			count(t.id) FILTER (WHERE t.status NOT IN ('resolved', 'cancelled')),
 			count(t.id) FILTER (WHERE t.status IN ('need_info', 'awaiting_approval', 'ready_for_uat')),
-			false
+			EXISTS (SELECT 1 FROM announcements a
+			        WHERE a.kind = 'incident' AND a.closed_at IS NULL AND a.starts_at <= now() AND (a.ends_at IS NULL OR a.ends_at > now())
+			          AND (a.client_product_id = cp.id OR a.product_id = cp.product_id))
 		FROM client_products cp
 		JOIN products p ON p.id = cp.product_id
 		LEFT JOIN tickets t ON t.client_product_id = cp.id
@@ -297,8 +335,26 @@ func (s PgStore) ClientHome(ctx context.Context, a Actor) (*ClientHome, error) {
 	if err != nil {
 		return nil, err
 	}
-	if h.Products, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ProductCard]); err != nil {
+	if h.Products, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProductCard, error) {
+		var p ProductCard
+		return p, r.Scan(&p.ID, &p.Name, &p.Version, &p.Active, &p.Waiting, &p.Outage)
+	}); err != nil {
 		return nil, err
+	}
+	if a.IsClientAdmin() {
+		for i := range h.Products {
+			var c TicketContract
+			err := s.DB.QueryRow(ctx, `
+				SELECT c.kind, to_char(c.ends_on, 'YYYY-MM-DD'), c.revision_mode, c.quota_unit, c.quota_amount::float8, c.quota_period,
+				       CASE WHEN c.revision_mode = 'quota' THEN contract_quota_used(c.id)::float8 END
+				FROM contracts c WHERE c.id = active_contract($1)`, h.Products[i].ID).
+				Scan(&c.Kind, &c.EndsOn, &c.RevisionMode, &c.QuotaUnit, &c.QuotaAmount, &c.QuotaPeriod, &c.QuotaUsed)
+			if err == nil {
+				h.Products[i].Contract = &c
+			} else if !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+		}
 	}
 	return &h, nil
 }

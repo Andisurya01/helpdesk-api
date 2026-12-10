@@ -13,6 +13,11 @@ import (
 type Handler struct {
 	Store          Store
 	SLA            SLAStore
+	Contracts      ContractStore
+	Settings       SettingsStore
+	Announcements  AnnouncementStore
+	Labels         LabelStore
+	Fields         CustomFieldStore
 	RequireSession fiber.Handler
 	Session        func(c *fiber.Ctx) *auth.SessionUser
 }
@@ -38,6 +43,22 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Post("/access", h.grantAccess)
 	g.Delete("/access/:id", h.revokeAccess)
 	h.mountSLA(g)
+	g.Post("/client-products/:id/contracts", h.createContract)
+	g.Put("/contracts/:id", h.updateContract)
+	g.Delete("/contracts/:id", h.deleteContract)
+	g.Get("/settings/auto", h.getAutoSettings)
+	g.Put("/settings/auto", h.updateAutoSettings)
+	g.Get("/announcements", h.listAnnouncements)
+	g.Post("/announcements", h.createAnnouncement)
+	g.Put("/announcements/:id", h.updateAnnouncement)
+	g.Post("/announcements/:id/close", h.closeAnnouncement)
+	g.Get("/labels", h.listLabels)
+	g.Get("/products/:id/fields", h.listCustomFields)
+	g.Post("/products/:id/fields", h.createCustomField)
+	g.Put("/fields/:id", h.updateCustomField)
+	g.Post("/labels", h.createLabel)
+	g.Put("/labels/:id", h.updateLabel)
+	g.Delete("/labels/:id", h.deleteLabel)
 }
 
 func (h *Handler) requireSuperAdmin(c *fiber.Ctx) error {

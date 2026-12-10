@@ -145,6 +145,12 @@ type OrgDetail struct {
 	AvailableProducts   []ProductOption   `json:"availableProducts"`
 	DeveloperAccess     []AccessGrant     `json:"developerAccess"`
 	Developers          []DeveloperOption `json:"developers"`
+	SLAPolicies         []NamedOption     `json:"slaPolicies"`
+}
+
+type NamedOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // ---------- Produk Klien ----------
@@ -191,16 +197,17 @@ func (in ClientProductInput) Validate(update bool) error {
 }
 
 type ClientProduct struct {
-	ID               string  `json:"id"`
-	ProductID        string  `json:"productId"`
-	ProductName      string  `json:"productName"`
-	ProductKind      string  `json:"productKind"`
-	ProductionURL    *string `json:"productionUrl"`
-	StagingURL       *string `json:"stagingUrl"`
-	InstalledVersion *string `json:"installedVersion"`
-	GoLiveDate       *string `json:"goLiveDate"`
-	Status           string  `json:"status"`
-	OpenTickets      int     `json:"openTickets"`
+	ID               string     `json:"id"`
+	ProductID        string     `json:"productId"`
+	ProductName      string     `json:"productName"`
+	ProductKind      string     `json:"productKind"`
+	ProductionURL    *string    `json:"productionUrl"`
+	StagingURL       *string    `json:"stagingUrl"`
+	InstalledVersion *string    `json:"installedVersion"`
+	GoLiveDate       *string    `json:"goLiveDate"`
+	Status           string     `json:"status"`
+	OpenTickets      int        `json:"openTickets"`
+	Contracts        []Contract `json:"contracts"`
 }
 
 // ---------- akun klien ----------

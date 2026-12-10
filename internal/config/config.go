@@ -45,6 +45,13 @@ type Config struct {
 
 	// EncryptionKey: 32 byte dalam base64, untuk kolom rahasia tiket (AES-256-GCM).
 	EncryptionKey string
+
+	// Web push (VAPID). Kosong = web push mati. Buat pasangan kunci dengan: go run ./cmd/vapid
+	VAPIDPublicKey  string
+	VAPIDPrivateKey string
+	VAPIDSubject    string
+	// TelegramBotToken: token bot dari @BotFather. Kosong = Telegram mati.
+	TelegramBotToken string
 }
 
 func (c Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -68,6 +75,10 @@ func Load() (Config, error) {
 		StorageDir:         get("STORAGE_DIR", "storage"),
 		PublicURL:          os.Getenv("API_PUBLIC_URL"),
 		EncryptionKey:      os.Getenv("ENCRYPTION_KEY"),
+		VAPIDPublicKey:     os.Getenv("VAPID_PUBLIC_KEY"),
+		VAPIDPrivateKey:    os.Getenv("VAPID_PRIVATE_KEY"),
+		VAPIDSubject:       os.Getenv("VAPID_SUBJECT"),
+		TelegramBotToken:   os.Getenv("TELEGRAM_BOT_TOKEN"),
 		CookieDomain:       os.Getenv("COOKIE_DOMAIN"),
 		DevLogin:           os.Getenv("DEV_LOGIN") == "true",
 		MagicLink:          get("MAGIC_LINK", "true") != "false",

@@ -21,9 +21,13 @@ import (
 	"helpdesk-api/internal/mail"
 	"helpdesk-api/internal/master"
 	"helpdesk-api/internal/notify"
+	"helpdesk-api/internal/secretbox"
 	"helpdesk-api/internal/server"
 	"helpdesk-api/internal/storage"
+	"helpdesk-api/internal/sweep"
+	"helpdesk-api/internal/telegram"
 	"helpdesk-api/internal/ticket"
+	"helpdesk-api/internal/webpush"
 )
 
 var version = "dev"
@@ -75,8 +79,16 @@ func run() error {
 
 	files := storage.Disk{Dir: cfg.StorageDir}
 	maxFile := int64(cfg.MaxUploadMB) << 20
+	secrets, err := secretbox.New(cfg.EncryptionKey)
+	if err != nil {
+		return err
+	}
+	if secrets == nil {
+		log.Warn("ENCRYPTION_KEY kosong: kolom rahasia tiket tidak bisa dipakai")
+	}
 	ticketHandler := &ticket.Handler{
 		Store:          ticket.PgStore{DB: pool, Files: files, MaxFileBytes: maxFile},
+		Ext:            ticket.PgStore{DB: pool, Files: files, MaxFileBytes: maxFile, Secrets: secrets},
 		RequireSession: authHandler.RequireSession,
 		Session:        auth.Current,
 		Signer:         ticket.Signer{Key: signingKey(cfg.EncryptionKey, log), BaseURL: cfg.PublicURL, TTL: time.Hour},
@@ -94,10 +106,16 @@ func run() error {
 			su, err := authHandler.Service.Store.SessionByToken(ctx, auth.HashToken(token))
 			return err != nil || su != nil // error database sesaat: jangan putuskan stream
 		}}
-	masterHandler := &master.Handler{Store: master.PgStore{DB: pool}, SLA: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
+	masterHandler := &master.Handler{Store: master.PgStore{DB: pool}, SLA: master.PgStore{DB: pool}, Contracts: master.PgStore{DB: pool}, Settings: master.PgStore{DB: pool}, Announcements: master.PgStore{DB: pool}, Labels: master.PgStore{DB: pool}, Fields: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
 
 	portalHandler := &master.PortalHandler{Store: master.PgStore{DB: pool}, RequireSession: authHandler.RequireSession, Session: auth.Current}
-	accountHandler := &account.Handler{DB: pool, RequireSession: authHandler.RequireSession, Session: auth.Current}
+	vapid, err := webpush.New(cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey, cfg.VAPIDSubject)
+	if err != nil {
+		return err
+	}
+	bot := telegram.New(cfg.TelegramBotToken)
+	accountHandler := &account.Handler{DB: pool, RequireSession: authHandler.RequireSession, Session: auth.Current,
+		Push: vapid, Telegram: bot}
 
 	app := server.New(server.Deps{DB: pool, Log: log, WebOrigin: cfg.WebOrigin, Version: version,
 		BodyLimit: int(maxFile)*ticket.MaxFilesPerSend + 1<<20,
@@ -111,11 +129,17 @@ func run() error {
 	}
 	handlers := auth.EmailJobs(mailer, cfg.WebOrigin)
 	handlers[notify.JobEmail] = notify.EmailJob(pool, mailer, cfg.WebOrigin)
+	handlers[notify.JobNotice] = notify.NoticeJob(pool, mailer, cfg.WebOrigin)
+	handlers[notify.JobPush] = notify.PushJob(pool, vapid)
+	handlers[notify.JobTelegram] = notify.TelegramJob(pool, bot, cfg.WebOrigin)
 	worker := &jobs.Worker{DB: pool, Log: log, Handlers: handlers,
 		Secret: map[string]bool{auth.JobInvitationEmail: true, auth.JobMagicLinkEmail: true}}
 	workerDone := make(chan struct{})
 	go func() { worker.Run(ctx); close(workerDone) }()
 	go hub.Listen(ctx, pool, log)
+	// Pemeriksaan berkala: pengingat kontrak, SLA, dan aturan otomatis.
+	sweeper := &sweep.Runner{DB: pool, Log: log, Tasks: sweep.Default()}
+	go sweeper.Run(ctx)
 	defer func() { stop(); <-workerDone; <-hub.Done() }()
 
 	errCh := make(chan error, 1)

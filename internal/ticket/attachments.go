@@ -36,6 +36,8 @@ const MaxFilesPerSend = 5
 type NewFile struct {
 	Name string
 	Data []byte
+	// Annotated: gambar hasil coretan (panah, kotak, teks, blur) di browser.
+	Annotated bool
 }
 
 type Attachment struct {
@@ -46,6 +48,7 @@ type Attachment struct {
 	Size      int64   `json:"size"`
 	Width     *int    `json:"width"`
 	Height    *int    `json:"height"`
+	Annotated bool    `json:"annotated"`
 	URL       string  `json:"url"`
 }
 
@@ -93,6 +96,7 @@ type preparedFile struct {
 	name, mime string
 	data       []byte
 	w, h       *int
+	annotated  bool
 }
 
 // prepareFiles memvalidasi semua file sekaligus. Error dikembalikan di kolom "files".
@@ -114,7 +118,7 @@ func prepareFiles(files []NewFile, maxBytes int64) ([]preparedFile, error) {
 		if !ok || !sniffOK(ext, http.DetectContentType(f.Data)) {
 			return nil, FieldErrors{"files": name + ": tipe file tidak diterima. Pakai gambar, video, PDF, dokumen Office, teks, atau ZIP."}
 		}
-		p := preparedFile{name: name, mime: mime, data: f.Data}
+		p := preparedFile{name: name, mime: mime, data: f.Data, annotated: f.Annotated && strings.HasPrefix(mime, "image/")}
 		if strings.HasPrefix(mime, "image/") {
 			if cfg, _, err := image.DecodeConfig(bytes.NewReader(f.Data)); err == nil {
 				p.w, p.h = &cfg.Width, &cfg.Height
@@ -167,9 +171,9 @@ func (s PgStore) saveFiles(ctx context.Context, tx pgx.Tx, files []preparedFile,
 		}
 		written = append(written, key)
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO attachments (ticket_id, message_id, uploaded_by, storage_key, file_name, mime_type, size_bytes, width, height, visibility)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			ticketID, messageID, uploader, key, f.name, f.mime, len(f.data), f.w, f.h, visibility); err != nil {
+			INSERT INTO attachments (ticket_id, message_id, uploaded_by, storage_key, file_name, mime_type, size_bytes, width, height, visibility, annotated)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			ticketID, messageID, uploader, key, f.name, f.mime, len(f.data), f.w, f.h, visibility, f.annotated); err != nil {
 			return cleanup, err
 		}
 	}
@@ -179,7 +183,7 @@ func (s PgStore) saveFiles(ctx context.Context, tx pgx.Tx, files []preparedFile,
 // attachmentsFor: lampiran tiket yang boleh dilihat (klien hanya yang public).
 func attachmentsFor(ctx context.Context, db DBTX, ticketID string, internal bool) ([]Attachment, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, message_id, file_name, mime_type, size_bytes, width, height
+		SELECT id, message_id, file_name, mime_type, size_bytes, width, height, annotated
 		FROM attachments
 		WHERE ticket_id = $1 AND deleted_at IS NULL AND ($2 OR visibility = 'public')
 		ORDER BY created_at, id`, ticketID, internal)
@@ -188,7 +192,7 @@ func attachmentsFor(ctx context.Context, db DBTX, ticketID string, internal bool
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Attachment, error) {
 		var a Attachment
-		err := r.Scan(&a.ID, &a.MessageID, &a.FileName, &a.MimeType, &a.Size, &a.Width, &a.Height)
+		err := r.Scan(&a.ID, &a.MessageID, &a.FileName, &a.MimeType, &a.Size, &a.Width, &a.Height, &a.Annotated)
 		return a, err
 	})
 }

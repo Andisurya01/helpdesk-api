@@ -88,7 +88,7 @@ func (s Store) List(ctx context.Context, v Viewer, before string, limit int) (*P
 		_ = json.Unmarshal(raw, &p)
 		it.TicketNo, it.Title = p.TicketNo, p.Title
 		it.Text = Describe(v.Locale, it.EventType, p, v.Internal, reporter)
-		it.Href = TicketPath(v.Internal, p.TicketNo)
+		it.Href = p.Path(v.Internal)
 		page.Items = append(page.Items, it)
 	}
 	if err := rows.Err(); err != nil {
@@ -204,6 +204,14 @@ func (s Store) SetPreferences(ctx context.Context, v Viewer, in []PreferenceInpu
 		}
 		return nil
 	})
+}
+
+// Path: halaman tujuan notifikasi untuk penerima.
+func (p Payload) Path(internal bool) string {
+	if p.Href != "" {
+		return p.Href
+	}
+	return TicketPath(internal, p.TicketNo)
 }
 
 func TicketPath(internal bool, ticketNo string) string {

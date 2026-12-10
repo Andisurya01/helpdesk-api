@@ -129,6 +129,21 @@ func (s PgStore) GetOrg(ctx context.Context, id string) (*OrgDetail, error) {
 	if err != nil {
 		return nil, err
 	}
+	contracts, err := contractsByClientProduct(ctx, s.DB, id)
+	if err != nil {
+		return nil, err
+	}
+	for i := range d.ClientProducts {
+		d.ClientProducts[i].Contracts = contracts[d.ClientProducts[i].ID]
+		if d.ClientProducts[i].Contracts == nil {
+			d.ClientProducts[i].Contracts = []Contract{}
+		}
+	}
+	rows, _ = s.DB.Query(ctx, `SELECT id, name FROM sla_policies ORDER BY name`)
+	d.SLAPolicies, err = pgx.CollectRows(rows, pgx.RowToStructByPos[NamedOption])
+	if err != nil {
+		return nil, err
+	}
 
 	rows, err = s.DB.Query(ctx, `
 		SELECT u.id, u.name, u.email::text, u.client_role, u.status, u.last_login_at, u.google_sub IS NOT NULL,
