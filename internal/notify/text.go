@@ -39,6 +39,18 @@ var clientStatus = map[string]map[string]string{
 // ClientStatusLabel: label status yang dilihat klien (Bahasa Indonesia; dipakai untuk membandingkan status).
 func ClientStatusLabel(s string) string { return clientStatus[i18n.ID][s] }
 
+// StatusLabel: label status untuk teks (mis. CSV laporan), versi internal atau versi klien.
+func StatusLabel(lang, status string, internal bool) string {
+	m := clientStatus
+	if internal {
+		m = internalStatus
+	}
+	if l, ok := m[i18n.Norm(lang)][status]; ok {
+		return l
+	}
+	return status
+}
+
 type phrases struct {
 	support, someone, attachment                    string
 	created, createdOther, reply, orgActivity, note string

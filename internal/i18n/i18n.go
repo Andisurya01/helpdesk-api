@@ -271,6 +271,7 @@ var en = map[string]string{
 	"Tiket harus dari produk yang sama dengan rilis":                          "The ticket must be for the same product as the release",
 	"Pilih PT tempat rilis dipasang":                                          "Choose the company where the release is deployed",
 	"Rilis ini sudah terpasang di PT tersebut":                                "This release is already deployed to that company",
+	"Bulan tidak valid":                                                       "Invalid month",
 }
 
 // Teks dengan isian (nama file, angka, kode).
