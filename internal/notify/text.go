@@ -65,6 +65,7 @@ type phrases struct {
 	autoNeedInfo, autoUAT                           string
 	annIncident, annMaintenance, annInfo            string
 	released                                        string
+	widgetReport                                    string
 }
 
 var text = map[string]phrases{
@@ -96,6 +97,7 @@ var text = map[string]phrases{
 		annMaintenance: "Maintenance terjadwal: %s",
 		annInfo:        "Info: %s",
 		released:       "Pembaruan %s versi %s sudah terpasang",
+		widgetReport:   "Laporan widget dari %s belum terhubung ke akun portal. Mohon ditindaklanjuti.",
 	},
 	i18n.EN: {
 		support: "Support", someone: "Someone", attachment: " (attachment)",
@@ -125,6 +127,7 @@ var text = map[string]phrases{
 		annMaintenance: "Scheduled maintenance: %s",
 		annInfo:        "Info: %s",
 		released:       "%s update %s is now live",
+		widgetReport:   "Widget report from %s isn't linked to a portal account. Please follow up.",
 	},
 }
 
@@ -222,6 +225,8 @@ func Describe(lang, eventType string, p Payload, viewerInternal, viewerIsReporte
 		return sprintf(t.annInfo, title)
 	case ReleaseDeployed:
 		return sprintf(t.released, p.Org, p.Title)
+	case WidgetReport:
+		return sprintf(t.widgetReport, who)
 	case AutoClosed:
 		if p.Kind == "auto_uat" {
 			return sprintf(t.autoUAT, p.Days)
@@ -258,6 +263,7 @@ var options = map[string]map[string][2]string{
 		"client." + Reply:              {"Balasan baru", "Balasan di tiket yang Anda laporkan atau ikuti"},
 		"client." + StatusChanged:      {"Status berubah", "Perubahan status tiket yang Anda laporkan atau ikuti"},
 		"client." + OrgActivity:        {"Aktivitas PT", "Balasan di semua tiket PT Anda, termasuk yang tidak Anda ikuti"},
+		"client." + WidgetReport:       {"Laporan widget", "Laporan dari widget yang belum terhubung ke akun portal"},
 	},
 	i18n.EN: {
 		"internal." + TicketCreated:    {"New ticket", "New tickets for products you can see"},
@@ -278,6 +284,7 @@ var options = map[string]map[string][2]string{
 		"client." + Reply:              {"New reply", "Replies on tickets you reported or follow"},
 		"client." + StatusChanged:      {"Status changed", "Status changes on tickets you reported or follow"},
 		"client." + OrgActivity:        {"Company activity", "Replies on all of your company's tickets, including ones you don't follow"},
+		"client." + WidgetReport:       {"Widget reports", "Reports from the widget that aren't linked to a portal account"},
 	},
 }
 
@@ -287,7 +294,7 @@ func EventOptions(lang string, internal, clientAdmin bool) []EventOption {
 	if internal {
 		prefix, types = "internal.", []string{TicketCreated, Assigned, Mention, Reply, InternalNote, StatusChanged, SLAWarning, ContractExpiring, QuotaLow}
 	} else if clientAdmin {
-		types = append(types, OrgActivity, QuotaLow)
+		types = append(types, OrgActivity, QuotaLow, WidgetReport)
 	}
 	out := make([]EventOption, len(types))
 	for i, typ := range types {

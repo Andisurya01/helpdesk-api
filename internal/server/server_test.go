@@ -66,3 +66,25 @@ func TestNotFoundBerbentukErrorStandar(t *testing.T) {
 		t.Fatalf("code = %q, mau not_found", body.Error.Code)
 	}
 }
+
+// CORS global (origin helpdesk-web, dengan cookie) tidak boleh menjawab rute widget publik:
+// /widget/v1 memeriksa origin sendiri per kunci.
+func TestCORSGlobalMelewatiWidget(t *testing.T) {
+	app := New(*newTestApp(nil))
+	req := httptest.NewRequest("OPTIONS", "/widget/v1/config", nil)
+	req.Header.Set("Origin", "http://localhost:3005")
+	req.Header.Set("Access-Control-Request-Method", "GET")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Header.Get("Access-Control-Allow-Origin") != "" || resp.Header.Get("Access-Control-Allow-Credentials") != "" {
+		t.Fatalf("CORS global ikut menjawab /widget: %v", resp.Header)
+	}
+	req = httptest.NewRequest("OPTIONS", "/tickets", nil)
+	req.Header.Set("Origin", "http://localhost:3005")
+	req.Header.Set("Access-Control-Request-Method", "GET")
+	if resp, _ = app.Test(req); resp.Header.Get("Access-Control-Allow-Origin") != "http://localhost:3005" {
+		t.Fatalf("rute lain tetap memakai CORS global: %v", resp.Header)
+	}
+}

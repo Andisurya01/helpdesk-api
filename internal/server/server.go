@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -54,6 +55,8 @@ func New(d Deps) *fiber.App {
 	app.Use(requestid.New())
 	app.Use(requestLogger(d.Log))
 	app.Use(cors.New(cors.Config{
+		// Widget publik (/widget/v1) punya CORS sendiri per kunci (allowed_origins).
+		Next:             func(c *fiber.Ctx) bool { return strings.HasPrefix(c.Path(), "/widget/") },
 		AllowOrigins:     d.WebOrigin,
 		AllowCredentials: true,
 		AllowHeaders:     "Content-Type, X-Request-ID",

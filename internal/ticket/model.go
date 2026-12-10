@@ -156,17 +156,19 @@ type Person struct {
 }
 
 type Summary struct {
-	TicketNo       string    `json:"ticketNo"`
-	Title          string    `json:"title"`
-	Type           string    `json:"type"`
-	Priority       string    `json:"priority"`
-	Status         string    `json:"status"`
-	ProductName    string    `json:"productName"`
-	OrgCode        string    `json:"orgCode"`
-	OrgName        string    `json:"orgName"`
-	Reporter       Person    `json:"reporter"`
-	Assignee       *Person   `json:"assignee,omitempty"`
-	AffectedCount  int       `json:"affectedCount"`
+	TicketNo      string  `json:"ticketNo"`
+	Title         string  `json:"title"`
+	Type          string  `json:"type"`
+	Priority      string  `json:"priority"`
+	Status        string  `json:"status"`
+	ProductName   string  `json:"productName"`
+	OrgCode       string  `json:"orgCode"`
+	OrgName       string  `json:"orgName"`
+	Reporter      Person  `json:"reporter"`
+	Assignee      *Person `json:"assignee,omitempty"`
+	AffectedCount int     `json:"affectedCount"`
+	// Source: portal | widget | internal.
+	Source         string    `json:"source"`
 	CreatedAt      time.Time `json:"createdAt"`
 	LastActivityAt time.Time `json:"lastActivityAt"`
 	// Hanya untuk tim internal.

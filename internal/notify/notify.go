@@ -78,14 +78,18 @@ func Emit(ctx context.Context, tx pgx.Tx, e Event) error {
 	var p Payload
 	var orgID, clientProductID string
 	var reporterID, assigneeID *string
+	var reporterLabel string
 	err := tx.QueryRow(ctx, `
 		SELECT t.ticket_no, t.title, t.organization_id, t.client_product_id, t.reporter_id, t.assignee_id,
-		       COALESCE(a.name, ''), COALESCE(a.user_type = 'internal', false)
+		       COALESCE(a.name, ''), COALESCE(a.user_type = 'internal', false), COALESCE(t.reporter_label, '')
 		FROM tickets t LEFT JOIN users a ON a.id = $2
-		WHERE t.id = $1`, e.TicketID, e.ActorID).Scan(&p.TicketNo, &p.Title, &orgID, &clientProductID,
-		&reporterID, &assigneeID, &p.ActorName, &p.ActorInternal)
+		WHERE t.id = $1`, e.TicketID, nullUUID(e.ActorID)).Scan(&p.TicketNo, &p.Title, &orgID, &clientProductID,
+		&reporterID, &assigneeID, &p.ActorName, &p.ActorInternal, &reporterLabel)
 	if err != nil {
 		return fmt.Errorf("notify: baca tiket: %w", err)
+	}
+	if e.Type == TicketCreated && p.ActorName == "" {
+		p.ActorName = reporterLabel // laporan widget tanpa akun
 	}
 	p.Excerpt = excerpt(e.Excerpt)
 	p.OldStatus, p.Status = e.OldStatus, e.NewStatus

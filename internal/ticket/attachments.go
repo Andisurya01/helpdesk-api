@@ -173,7 +173,7 @@ func (s PgStore) saveFiles(ctx context.Context, tx pgx.Tx, files []preparedFile,
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO attachments (ticket_id, message_id, uploaded_by, storage_key, file_name, mime_type, size_bytes, width, height, visibility, annotated)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-			ticketID, messageID, uploader, key, f.name, f.mime, len(f.data), f.w, f.h, visibility, f.annotated); err != nil {
+			ticketID, messageID, nullable(uploader), key, f.name, f.mime, len(f.data), f.w, f.h, visibility, f.annotated); err != nil {
 			return cleanup, err
 		}
 	}

@@ -170,7 +170,7 @@ func (s PgStore) Products(ctx context.Context, a Actor) ([]ProductOption, error)
 const summaryCols = `
 	t.id, t.ticket_no, t.title, t.type, t.priority, t.status, p.name, o.code, o.name,
 	t.reporter_id, ru.name, ru.user_type, t.reporter_label,
-	t.assignee_id, au.name, t.affected_count, t.created_at, t.last_public_activity_at, t.contract_id IS NULL, ` + sla.Columns
+	t.assignee_id, au.name, t.affected_count, t.created_at, t.last_public_activity_at, t.contract_id IS NULL, t.source, ` + sla.Columns
 
 const summaryFrom = `
 	FROM tickets t
@@ -192,7 +192,7 @@ func scanSummary(a Actor, r pgx.Row, extra ...any) (string, Summary, error) {
 	)
 	dest := []any{&id, &s.TicketNo, &s.Title, &s.Type, &s.Priority, &s.Status, &s.ProductName, &s.OrgCode, &s.OrgName,
 		&reporterID, &reporterName, &rType, &reporterLabel, &assigneeID, &asName, &s.AffectedCount, &s.CreatedAt, &s.LastActivityAt,
-		&outOfContract}
+		&outOfContract, &s.Source}
 	dest = append(dest, raw.Dest()...)
 	if err := r.Scan(append(dest, extra...)...); err != nil {
 		return "", s, err
@@ -378,27 +378,11 @@ func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput, files ...N
 		}
 		customJSON, _ := json.Marshal(custom)
 
-		// Nomor urut per PT. Baris organisasi terkunci sampai transaksi selesai, jadi tidak ada nomor ganda.
-		var code string
-		var n int
-		if err := tx.QueryRow(ctx, `UPDATE organizations SET ticket_seq = ticket_seq + 1 WHERE id = $1 RETURNING code, ticket_seq`, orgID).Scan(&code, &n); err != nil {
-			return err
-		}
-		ticketNo = fmt.Sprintf("%s-%04d", code, n)
-
+		reporter := a.UserID
 		var id string
-		err = tx.QueryRow(ctx, `
-			INSERT INTO tickets (organization_id, client_product_id, number, ticket_no, type, priority, title, description,
-			                     environment, page_url, steps, expected, actual, client_info, source, reporter_id, contract_id, custom_fields)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, active_contract($2), $17)
-			RETURNING id`,
-			orgID, in.ClientProductID, n, ticketNo, in.Type, in.Priority, in.Title, in.Description,
-			nullable(in.Environment), nullable(in.PageURL), nullable(in.Steps), nullable(in.Expected), nullable(in.Actual),
-			clientInfo, source, a.UserID, customJSON).Scan(&id)
+		id, ticketNo, err = insertTicket(ctx, tx, newTicket{OrgID: orgID, In: in, Custom: customJSON, ClientInfo: clientInfo,
+			Source: source, ReporterID: &reporter})
 		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO ticket_watchers (ticket_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, id, a.UserID); err != nil {
 			return err
 		}
 		if in.FollowUpOf != "" {
@@ -429,6 +413,51 @@ func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput, files ...N
 	return ticketNo, err
 }
 
+// newTicket: isi baris tiket baru, dipakai bersama oleh form (Create) dan widget (CreateFromWidget).
+type newTicket struct {
+	OrgID      string
+	In         CreateInput // sudah dinormalisasi dan divalidasi
+	Custom     []byte      // JSON field tambahan
+	ClientInfo []byte
+	Source     string
+	// ReporterID nil = laporan widget tanpa akun; ReporterLabel lalu wajib diisi.
+	ReporterID    *string
+	ReporterLabel *string
+}
+
+// insertTicket memberi nomor urut per PT, menyimpan tiket, dan menjadikan pelapor (bila ada) pengikut.
+func insertTicket(ctx context.Context, tx pgx.Tx, t newTicket) (id, ticketNo string, err error) {
+	// Nomor urut per PT. Baris organisasi terkunci sampai transaksi selesai, jadi tidak ada nomor ganda.
+	var code string
+	var n int
+	if err := tx.QueryRow(ctx, `UPDATE organizations SET ticket_seq = ticket_seq + 1 WHERE id = $1 RETURNING code, ticket_seq`, t.OrgID).Scan(&code, &n); err != nil {
+		return "", "", err
+	}
+	ticketNo = fmt.Sprintf("%s-%04d", code, n)
+	in := t.In
+	if t.Custom == nil {
+		t.Custom = []byte(`{}`)
+	}
+	err = tx.QueryRow(ctx, `
+		INSERT INTO tickets (organization_id, client_product_id, number, ticket_no, type, priority, title, description,
+		                     environment, page_url, steps, expected, actual, client_info, source, reporter_id, reporter_label,
+		                     contract_id, custom_fields)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, active_contract($2), $18)
+		RETURNING id`,
+		t.OrgID, in.ClientProductID, n, ticketNo, in.Type, in.Priority, in.Title, in.Description,
+		nullable(in.Environment), nullable(in.PageURL), nullable(in.Steps), nullable(in.Expected), nullable(in.Actual),
+		t.ClientInfo, t.Source, t.ReporterID, t.ReporterLabel, t.Custom).Scan(&id)
+	if err != nil {
+		return "", "", err
+	}
+	if t.ReporterID != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO ticket_watchers (ticket_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, id, *t.ReporterID); err != nil {
+			return "", "", err
+		}
+	}
+	return id, ticketNo, nil
+}
+
 func nullable(s string) *string {
 	if s == "" {
 		return nil
@@ -446,7 +475,7 @@ func addEvent(ctx context.Context, tx pgx.Tx, ticketID, actorID, typ string, old
 	}
 	_, err := tx.Exec(ctx, `
 		INSERT INTO ticket_events (ticket_id, actor_id, event_type, old_value, new_value, visible_to_client)
-		VALUES ($1, $2, $3, $4, $5, $6)`, ticketID, actorID, typ, oldJSON, newJSON, visibleToClient)
+		VALUES ($1, $2, $3, $4, $5, $6)`, ticketID, nullable(actorID), typ, oldJSON, newJSON, visibleToClient)
 	return err
 }
 

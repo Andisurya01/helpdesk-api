@@ -23,6 +23,7 @@ const (
 	AutoClosed       = "auto_closed"       // pelapor: tiket ditutup otomatis
 	Announcement     = "announcement"      // semua user produk terkait: pengumuman baru (Kind: incident | maintenance | info)
 	ReleaseDeployed  = "release_deployed"  // pelapor tiket di rilis + Admin Klien: rilis terpasang (Title: versi, Org: produk)
+	WidgetReport     = "widget_report"     // Admin Klien: laporan widget tanpa akun portal (ActorName: nama/email pelapor)
 )
 
 // JobNotice: email satu notifikasi tanpa tiket (mis. kontrak berakhir).

@@ -30,6 +30,8 @@ type Handler struct {
 	OnView func(ctx context.Context, userID, ticketNo string)
 	// Ext: operasi Fase 2 (estimasi, rating, label, dll.) yang langsung memakai PgStore.
 	Ext PgStore
+	// WidgetLimit: batas laporan widget per kunci+IP; nil = 10 laporan per 10 menit.
+	WidgetLimit *Limiter
 }
 
 func (h *Handler) Mount(app *fiber.App) {
@@ -50,6 +52,8 @@ func (h *Handler) Mount(app *fiber.App) {
 	h.mountReleases(app)
 	h.mountReports(app)
 	h.mountBoard(app)
+	h.mountWidgetKeys(app)
+	h.mountWidget(app)
 
 	app.Get("/announcements/active", h.RequireSession, h.activeAnnouncements)
 	app.Get("/labels", h.RequireSession, h.labels)
