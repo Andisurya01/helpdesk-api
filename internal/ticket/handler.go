@@ -49,6 +49,7 @@ func (h *Handler) Mount(app *fiber.App) {
 	h.mountIssues(app)
 	h.mountReleases(app)
 	h.mountReports(app)
+	h.mountBoard(app)
 
 	app.Get("/announcements/active", h.RequireSession, h.activeAnnouncements)
 	app.Get("/labels", h.RequireSession, h.labels)
@@ -61,6 +62,7 @@ func (h *Handler) Mount(app *fiber.App) {
 	d := app.Group("/dashboard", h.RequireSession)
 	d.Get("/internal", h.internalDashboard)
 	d.Get("/home", h.clientHome)
+	d.Get("/workload", h.workload)
 	app.Get("/search", h.RequireSession, h.search)
 	// Unduhan lampiran tidak butuh sesi: izinnya ada di tanda tangan URL, yang hanya dibagikan di detail tiket.
 	app.Get("/attachments/:id", h.download)
