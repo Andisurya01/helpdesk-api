@@ -8,11 +8,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"helpdesk-api/internal/notify"
+	"helpdesk-api/internal/secretbox"
+	"helpdesk-api/internal/sla"
 	"helpdesk-api/internal/storage"
 )
 
@@ -45,6 +48,8 @@ type ProductOption struct {
 	Name    string `json:"name"`
 	OrgCode string `json:"orgCode"`
 	OrgName string `json:"orgName"`
+	// Fields: field tambahan produk untuk form tiket.
+	Fields []CustomField `json:"fields"`
 }
 
 type Option struct {
@@ -58,6 +63,7 @@ type Filter struct {
 	ClientProductID string
 	Priority        string
 	Assigned        string // me | none | "" (khusus internal)
+	LabelID         string // khusus internal
 	Page            int
 }
 
@@ -100,6 +106,8 @@ type PgStore struct {
 	Files storage.Storage
 	// MaxFileBytes: ukuran maksimal per file; 0 = DefaultMaxFileBytes.
 	MaxFileBytes int64
+	// Secrets: enkripsi kolom rahasia; nil bila ENCRYPTION_KEY kosong.
+	Secrets *secretbox.Box
 }
 
 const DefaultMaxFileBytes = 20 << 20
@@ -132,11 +140,29 @@ func (s PgStore) Products(ctx context.Context, a Actor) ([]ProductOption, error)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProductOption, error) {
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProductOption, error) {
 		var p ProductOption
 		err := r.Scan(&p.ID, &p.Name, &p.OrgCode, &p.OrgName)
 		return p, err
 	})
+	if err != nil || len(out) == 0 {
+		return out, err
+	}
+	ids := make([]string, len(out))
+	for i, p := range out {
+		ids[i] = p.ID
+	}
+	fields, err := fieldsByClientProduct(ctx, s.DB, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Fields = fields[out[i].ID]
+		if out[i].Fields == nil {
+			out[i].Fields = []CustomField{}
+		}
+	}
+	return out, nil
 }
 
 // ---------- daftar ----------
@@ -144,7 +170,7 @@ func (s PgStore) Products(ctx context.Context, a Actor) ([]ProductOption, error)
 const summaryCols = `
 	t.id, t.ticket_no, t.title, t.type, t.priority, t.status, p.name, o.code, o.name,
 	t.reporter_id, ru.name, ru.user_type, t.reporter_label,
-	t.assignee_id, au.name, t.affected_count, t.created_at, t.last_public_activity_at`
+	t.assignee_id, au.name, t.affected_count, t.created_at, t.last_public_activity_at, t.contract_id IS NULL, ` + sla.Columns
 
 const summaryFrom = `
 	FROM tickets t
@@ -152,7 +178,8 @@ const summaryFrom = `
 	JOIN products p ON p.id = cp.product_id
 	JOIN organizations o ON o.id = t.organization_id
 	LEFT JOIN users ru ON ru.id = t.reporter_id
-	LEFT JOIN users au ON au.id = t.assignee_id`
+	LEFT JOIN users au ON au.id = t.assignee_id
+	LEFT JOIN ticket_sla sla ON sla.ticket_id = t.id`
 
 func scanSummary(a Actor, r pgx.Row, extra ...any) (string, Summary, error) {
 	var (
@@ -160,11 +187,19 @@ func scanSummary(a Actor, r pgx.Row, extra ...any) (string, Summary, error) {
 		s                                 Summary
 		reporterID, reporterName, rType   *string
 		reporterLabel, assigneeID, asName *string
+		outOfContract                     bool
+		raw                               sla.Raw
 	)
 	dest := []any{&id, &s.TicketNo, &s.Title, &s.Type, &s.Priority, &s.Status, &s.ProductName, &s.OrgCode, &s.OrgName,
-		&reporterID, &reporterName, &rType, &reporterLabel, &assigneeID, &asName, &s.AffectedCount, &s.CreatedAt, &s.LastActivityAt}
+		&reporterID, &reporterName, &rType, &reporterLabel, &assigneeID, &asName, &s.AffectedCount, &s.CreatedAt, &s.LastActivityAt,
+		&outOfContract}
+	dest = append(dest, raw.Dest()...)
 	if err := r.Scan(append(dest, extra...)...); err != nil {
 		return "", s, err
+	}
+	if a.Internal {
+		s.OutOfContract = outOfContract
+		s.SLA = raw.Compute(s.Status, time.Now())
 	}
 	if p := person(a, reporterID, reporterName, rType, reporterLabel); p != nil {
 		s.Reporter = *p
@@ -224,6 +259,10 @@ func (s PgStore) List(ctx context.Context, a Actor, f Filter) (*ListResult, erro
 	if f.Priority != "" {
 		where = append(where, `t.priority = @priority`)
 		args["priority"] = f.Priority
+	}
+	if a.Internal && isUUID(f.LabelID) {
+		where = append(where, `EXISTS (SELECT 1 FROM ticket_labels tl WHERE tl.ticket_id = t.id AND tl.label_id = @label)`)
+		args["label"] = f.LabelID
 	}
 	if a.Internal {
 		switch f.Assigned {
@@ -333,6 +372,12 @@ func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput, files ...N
 			return err
 		}
 
+		custom, err := validateCustom(ctx, tx, in.ClientProductID, in.Type, in.CustomFields)
+		if err != nil {
+			return err
+		}
+		customJSON, _ := json.Marshal(custom)
+
 		// Nomor urut per PT. Baris organisasi terkunci sampai transaksi selesai, jadi tidak ada nomor ganda.
 		var code string
 		var n int
@@ -344,23 +389,37 @@ func (s PgStore) Create(ctx context.Context, a Actor, in CreateInput, files ...N
 		var id string
 		err = tx.QueryRow(ctx, `
 			INSERT INTO tickets (organization_id, client_product_id, number, ticket_no, type, priority, title, description,
-			                     environment, page_url, steps, expected, actual, client_info, source, reporter_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+			                     environment, page_url, steps, expected, actual, client_info, source, reporter_id, contract_id, custom_fields)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, active_contract($2), $17)
 			RETURNING id`,
 			orgID, in.ClientProductID, n, ticketNo, in.Type, in.Priority, in.Title, in.Description,
 			nullable(in.Environment), nullable(in.PageURL), nullable(in.Steps), nullable(in.Expected), nullable(in.Actual),
-			clientInfo, source, a.UserID).Scan(&id)
+			clientInfo, source, a.UserID, customJSON).Scan(&id)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO ticket_watchers (ticket_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, id, a.UserID); err != nil {
 			return err
 		}
+		if in.FollowUpOf != "" {
+			if err := linkFollowUp(ctx, tx, a, id, in.ClientProductID, in.FollowUpOf); err != nil {
+				return err
+			}
+		}
 		if cleanup, err = s.saveFiles(ctx, tx, prepared, id, nil, a.UserID, "public"); err != nil {
 			return err
 		}
 		if err := addEvent(ctx, tx, id, a.UserID, "created", nil, map[string]any{"status": "new"}, true); err != nil {
 			return err
+		}
+		outOfHours, err := sla.Start(ctx, tx, id, time.Now())
+		if err != nil {
+			return err
+		}
+		if outOfHours && !a.Internal {
+			if err := outOfHoursReply(ctx, tx, id, a.UserID); err != nil {
+				return err
+			}
 		}
 		return notify.Emit(ctx, tx, notify.Event{Type: notify.TicketCreated, TicketID: id, ActorID: a.UserID})
 	})
@@ -398,11 +457,11 @@ func (s PgStore) Get(ctx context.Context, a Actor, ticketNo string) (*Detail, er
 	var closeReason *string
 	row := s.DB.QueryRow(ctx, `SELECT `+summaryCols+`,
 			t.client_product_id, t.description, t.environment, t.page_url, t.steps, t.expected, t.actual,
-			t.client_info, t.close_reason, t.resolved_at, t.waiting_since
+			t.client_info, t.close_reason, t.resolved_at, t.waiting_since, t.out_of_hours
 		`+summaryFrom+`
 		WHERE t.ticket_no = @no AND `+visible, pgx.NamedArgs{"no": ticketNo, "actor": a.UserID})
 	id, sum, err := scanSummary(a, row, &d.ClientProductID, &d.Description, &d.Environment, &d.PageURL,
-		&d.Steps, &d.Expected, &d.Actual, &d.ClientInfo, &closeReason, &d.ResolvedAt, &d.WaitingSince)
+		&d.Steps, &d.Expected, &d.Actual, &d.ClientInfo, &closeReason, &d.ResolvedAt, &d.WaitingSince, &d.OutOfHours)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -470,6 +529,9 @@ func (s PgStore) Get(ctx context.Context, a Actor, ticketNo string) (*Detail, er
 		return e, err
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := loadExtras(ctx, s.DB, a, &d); err != nil {
 		return nil, err
 	}
 	return &d, nil
@@ -545,6 +607,11 @@ func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo string, in Me
 		if err := notify.Emit(ctx, tx, notify.Event{Type: notify.Reply, TicketID: id, ActorID: a.UserID, Excerpt: body}); err != nil {
 			return err
 		}
+		if a.Internal {
+			if err := sla.Responded(ctx, tx, id, time.Now()); err != nil {
+				return err
+			}
+		}
 		// Jawaban klien saat tim menunggu info mengembalikan giliran ke tim.
 		next := status
 		if !a.Internal {
@@ -559,6 +626,9 @@ func (s PgStore) AddMessage(ctx context.Context, a Actor, ticketNo string, in Me
 			return err
 		}
 		if next != status {
+			if err := sla.Transition(ctx, tx, id, status, next, time.Now()); err != nil {
+				return err
+			}
 			return addEvent(ctx, tx, id, a.UserID, "status_changed", map[string]any{"status": status}, map[string]any{"status": next}, true)
 		}
 		return nil
@@ -589,9 +659,29 @@ func (s PgStore) ChangeStatus(ctx context.Context, a Actor, ticketNo string, in 
 				return FieldErrors{"note": err.(FieldErrors)["body"]}
 			}
 		}
-		to := in.Status
-		closing := IsClosed(to)
-		_, err = tx.Exec(ctx, `
+		if !a.Internal && from == "resolved" {
+			ok, err := withinReopenWindow(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return FieldErrors{"note": "Batas buka ulang sudah lewat. Buat laporan lanjutan dari tiket ini."}
+			}
+		}
+		if a.Internal && from == "estimating" && in.Status == "in_progress" {
+			if err := checkSkipEstimate(ctx, tx, id, note); err != nil {
+				return err
+			}
+		}
+		return applyStatus(ctx, tx, a.UserID, id, from, in.Status, rule.CloseReason, note, a.Internal)
+	})
+}
+
+// applyStatus menyimpan perpindahan status yang sudah diperiksa: kolom tiket, catatan publik, SLA,
+// kejadian, dan notifikasi. Dipakai ChangeStatus, penyelesaian Issue Induk, dan gabung tiket.
+func applyStatus(ctx context.Context, tx pgx.Tx, actorID, id, from, to, closeReason, note string, internal bool) error {
+	closing := IsClosed(to)
+	_, err := tx.Exec(ctx, `
 			UPDATE tickets SET
 				status = $2,
 				updated_at = now(),
@@ -602,26 +692,33 @@ func (s PgStore) ChangeStatus(ctx context.Context, a Actor, ticketNo string, in 
 				close_reason  = $6,
 				reopen_count  = reopen_count + CASE WHEN $7 THEN 1 ELSE 0 END
 			WHERE id = $1`,
-			id, to, IsWaiting(to), closing, a.UserID, nullable(rule.CloseReason), IsClosed(from))
-		if err != nil {
+		id, to, IsWaiting(to), closing, actorID, nullable(closeReason), IsClosed(from))
+	if err != nil {
+		return err
+	}
+	if note != "" {
+		if _, err := tx.Exec(ctx, `INSERT INTO ticket_messages (ticket_id, author_id, visibility, body) VALUES ($1, $2, 'public', $3)`,
+			id, actorID, note); err != nil {
 			return err
 		}
-		if note != "" {
-			if _, err := tx.Exec(ctx, `INSERT INTO ticket_messages (ticket_id, author_id, visibility, body) VALUES ($1, $2, 'public', $3)`,
-				id, a.UserID, note); err != nil {
+		if internal {
+			if err := sla.Responded(ctx, tx, id, time.Now()); err != nil {
 				return err
 			}
 		}
-		newVal := map[string]any{"status": to}
-		if rule.CloseReason != "" {
-			newVal["reason"] = rule.CloseReason
-		}
-		if err := addEvent(ctx, tx, id, a.UserID, "status_changed", map[string]any{"status": from}, newVal, true); err != nil {
-			return err
-		}
-		return notify.Emit(ctx, tx, notify.Event{Type: notify.StatusChanged, TicketID: id, ActorID: a.UserID,
-			OldStatus: from, NewStatus: to, Excerpt: note})
-	})
+	}
+	if err := sla.Transition(ctx, tx, id, from, to, time.Now()); err != nil {
+		return err
+	}
+	newVal := map[string]any{"status": to}
+	if closeReason != "" {
+		newVal["reason"] = closeReason
+	}
+	if err := addEvent(ctx, tx, id, actorID, "status_changed", map[string]any{"status": from}, newVal, true); err != nil {
+		return err
+	}
+	return notify.Emit(ctx, tx, notify.Event{Type: notify.StatusChanged, TicketID: id, ActorID: actorID,
+		OldStatus: from, NewStatus: to, Excerpt: note})
 }
 
 func (s PgStore) SetPriority(ctx context.Context, a Actor, ticketNo, priority string) error {
@@ -637,6 +734,9 @@ func (s PgStore) SetPriority(ctx context.Context, a Actor, ticketNo, priority st
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE tickets SET priority = $2, updated_at = now() WHERE id = $1`, t.ID, priority); err != nil {
+			return err
+		}
+		if err := sla.Reprioritize(ctx, tx, t.ID, priority); err != nil {
 			return err
 		}
 		return addEvent(ctx, tx, t.ID, a.UserID, "priority_changed", map[string]any{"priority": t.Priority}, map[string]any{"priority": priority}, true)

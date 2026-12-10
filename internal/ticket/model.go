@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"helpdesk-api/internal/auth"
+	"helpdesk-api/internal/sla"
 )
 
 // ---------- nilai enum (sama dengan CHECK di migrasi 00004) ----------
@@ -68,6 +69,10 @@ type CreateInput struct {
 	Expected        string         `json:"expected"`
 	Actual          string         `json:"actual"`
 	ClientInfo      map[string]any `json:"clientInfo"`
+	// FollowUpOf: nomor tiket lama yang sudah ditutup (laporan lanjutan).
+	FollowUpOf string `json:"followUpOf"`
+	// CustomFields: nilai field tambahan produk, per key.
+	CustomFields map[string]any `json:"customFields"`
 }
 
 // FieldErrors dikirim ke web sebagai 422 supaya pesan muncul di bawah kolom yang salah.
@@ -82,6 +87,7 @@ func (in *CreateInput) Normalize() {
 	in.Steps = strings.TrimSpace(in.Steps)
 	in.Expected = strings.TrimSpace(in.Expected)
 	in.Actual = strings.TrimSpace(in.Actual)
+	in.FollowUpOf = strings.ToUpper(strings.TrimSpace(in.FollowUpOf))
 	if in.Priority == "" {
 		in.Priority = "medium"
 	}
@@ -163,6 +169,9 @@ type Summary struct {
 	AffectedCount  int       `json:"affectedCount"`
 	CreatedAt      time.Time `json:"createdAt"`
 	LastActivityAt time.Time `json:"lastActivityAt"`
+	// Hanya untuk tim internal.
+	OutOfContract bool        `json:"outOfContract,omitempty"`
+	SLA           *sla.Status `json:"sla,omitempty"`
 }
 
 type Message struct {
@@ -193,6 +202,22 @@ type Permissions struct {
 	Transitions  []string `json:"transitions"`
 	// Status tujuan yang wajib disertai keterangan (mis. "Masih bermasalah", tutup oleh klien).
 	NoteRequired []string `json:"noteRequired"`
+	// Fase 2.
+	Estimate     bool `json:"estimate"`     // internal: kirim estimasi
+	SkipEstimate bool `json:"skipEstimate"` // internal: lewati estimasi (kontrak mode gratis)
+	Approve      bool `json:"approve"`      // Admin Klien: setujui/tolak estimasi
+	Rate         bool `json:"rate"`         // pelapor: beri rating setelah Selesai
+	FollowUp     bool `json:"followUp"`     // klien: batas buka ulang lewat, buat laporan lanjutan
+	Affected     bool `json:"affected"`     // klien bukan pelapor: "Saya juga mengalami ini"
+	Watch        bool `json:"watch"`        // ikuti / berhenti mengikuti
+	Labels       bool `json:"labels"`       // internal: ubah label
+	TimeLog      bool `json:"timeLog"`      // internal: catat waktu
+	AddSecret    bool `json:"addSecret"`    // tambah kolom rahasia (tiket terbuka)
+	RevealSecret bool `json:"revealSecret"` // developer yang di-assign dan Super Admin
+	// Fase 3 (internal).
+	Relate bool `json:"relate"` // tautkan/lepas tiket Terkait
+	Merge  bool `json:"merge"`  // gabungkan tiket ini ke tiket utama
+	Issue  bool `json:"issue"`  // tautkan/lepas Issue Induk
 }
 
 type Detail struct {
@@ -213,6 +238,19 @@ type Detail struct {
 	Messages        []Message      `json:"messages"`
 	Events          []Event        `json:"events"`
 	Permissions     Permissions    `json:"permissions"`
+	OutOfHours      bool           `json:"outOfHours"`
+	Estimate        *Estimate      `json:"estimate,omitempty"`
+	RevisionMode    string         `json:"revisionMode"` // free | quota | paid | "" (tanpa kontrak)
+	Links           []TicketLink   `json:"links"`
+	Rating          *Rating        `json:"rating"`
+	MeAffected      bool           `json:"meAffected"`
+	CustomFields    []CustomValue  `json:"customFields"`
+	Workbench
+	Contract *TicketContract `json:"contract,omitempty"`
+	// Fase 3: Issue Induk (internal saja) dan gabung.
+	Issue      *IssueRef   `json:"issue,omitempty"`
+	MergedInto *TicketRef  `json:"mergedInto"`
+	MergedFrom []TicketRef `json:"mergedFrom"`
 }
 
 var ErrNotFound = errors.New("tiket tidak ditemukan")

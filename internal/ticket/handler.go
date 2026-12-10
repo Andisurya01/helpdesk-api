@@ -28,6 +28,8 @@ type Handler struct {
 	Files  storage.Storage
 	// OnView dipanggil setelah detail tiket dibuka (menandai notifikasi tiket itu sebagai dibaca).
 	OnView func(ctx context.Context, userID, ticketNo string)
+	// Ext: operasi Fase 2 (estimasi, rating, label, dll.) yang langsung memakai PgStore.
+	Ext PgStore
 }
 
 func (h *Handler) Mount(app *fiber.App) {
@@ -36,12 +38,23 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Post("/", h.create)
 	g.Get("/counts", h.counts)
 	g.Get("/products", h.products)
+	g.Get("/similar", h.similar) // sebelum /:no
 	g.Get("/:no", h.get)
 	g.Post("/:no/messages", h.addMessage)
 	g.Post("/:no/status", h.changeStatus)
 	g.Post("/:no/priority", h.setPriority)
 	g.Post("/:no/assign", h.assign)
 	g.Get("/:no/assignees", h.assignees)
+	h.mountExt(g)
+	h.mountIssues(app)
+
+	app.Get("/announcements/active", h.RequireSession, h.activeAnnouncements)
+	app.Get("/labels", h.RequireSession, h.labels)
+	tp := app.Group("/templates", h.RequireSession)
+	tp.Get("/", h.listTemplates)
+	tp.Post("/", h.createTemplate)
+	tp.Put("/:id", h.updateTemplate)
+	tp.Delete("/:id", h.deleteTemplate)
 
 	d := app.Group("/dashboard", h.RequireSession)
 	d.Get("/internal", h.internalDashboard)
@@ -69,8 +82,15 @@ func readInput(c *fiber.Ctx, dst any) ([]NewFile, error) {
 			return nil, bad
 		}
 	}
+	// "annotated": nomor urut file (0, 1, ...) yang merupakan hasil coretan.
+	annotated := map[int]bool{}
+	for _, v := range form.Value["annotated"] {
+		if i, err := strconv.Atoi(v); err == nil {
+			annotated[i] = true
+		}
+	}
 	var files []NewFile
-	for _, fh := range form.File["files"] {
+	for i, fh := range form.File["files"] {
 		f, err := fh.Open()
 		if err != nil {
 			return nil, bad
@@ -80,7 +100,7 @@ func readInput(c *fiber.Ctx, dst any) ([]NewFile, error) {
 		if err != nil {
 			return nil, bad
 		}
-		files = append(files, NewFile{Name: fh.Filename, Data: data})
+		files = append(files, NewFile{Name: fh.Filename, Data: data, Annotated: annotated[i]})
 	}
 	return files, nil
 }
@@ -95,6 +115,7 @@ func (h *Handler) list(c *fiber.Ctx) error {
 		ClientProductID: c.Query("product"),
 		Priority:        c.Query("priority"),
 		Assigned:        c.Query("assigned"),
+		LabelID:         c.Query("label"),
 		Page:            page,
 	})
 	if err != nil {
