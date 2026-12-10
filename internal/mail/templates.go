@@ -38,6 +38,9 @@ type texts struct {
 	magicFooter                                      string
 	digestButton, digestFooter                       string
 	noticeButton, noticeFooter                       string
+	dailySubject, weeklySubject                      string
+	dailyIntro, weeklyIntro, digestMore              string
+	digestOpen, digestFooterNote                     string
 }
 
 var langs = map[string]texts{
@@ -60,6 +63,13 @@ var langs = map[string]texts{
 		digestFooter:        "Anda menerima email ini karena terlibat di tiket ini. Jenis notifikasi bisa diatur di halaman Profil.",
 		noticeButton:        "Buka",
 		noticeFooter:        "Jenis notifikasi bisa diatur di halaman Profil.",
+		dailySubject:        "Ringkasan harian %s",
+		weeklySubject:       "Ringkasan mingguan %s",
+		dailyIntro:          "Berikut ringkasan tiket yang perlu perhatian hari ini.",
+		weeklyIntro:         "Berikut ringkasan tiket PT Anda selama seminggu terakhir.",
+		digestMore:          "dan %d lainnya",
+		digestOpen:          "Buka aplikasi",
+		digestFooterNote:    "Ringkasan ini bisa dimatikan atau diubah jam kirimnya di halaman Profil.",
 	},
 	"en": {
 		copyHint:            "If the button doesn't work, copy this address into your browser:",
@@ -80,6 +90,13 @@ var langs = map[string]texts{
 		digestFooter:        "You're receiving this email because you're involved in this ticket. You can choose notification types on your Profile page.",
 		noticeButton:        "Open",
 		noticeFooter:        "You can choose notification types on your Profile page.",
+		dailySubject:        "%s daily summary",
+		weeklySubject:       "%s weekly summary",
+		dailyIntro:          "Here are the tickets that need attention today.",
+		weeklyIntro:         "Here is a summary of your company's tickets over the past week.",
+		digestMore:          "and %d more",
+		digestOpen:          "Open the app",
+		digestFooterNote:    "You can turn this summary off or change when it's sent on your Profile page.",
 	},
 }
 
@@ -158,4 +175,76 @@ func Notice(lang, to, name, title, line, url string) Message {
 		Footer:   t.noticeFooter,
 		CopyHint: t.copyHint,
 	})
+}
+
+// DigestLine: satu tiket/rilis di ringkasan. Note berisi status, PT, atau tanda SLA (sudah diterjemahkan).
+type DigestLine struct {
+	Text, Note, URL string
+}
+
+// DigestSection: satu bagian ringkasan. More = jumlah butir yang tidak ditampilkan.
+type DigestSection struct {
+	Heading string
+	Items   []DigestLine
+	More    int
+}
+
+var digestLayout = template.Must(template.New("digest").Parse(`<!doctype html>
+<html lang="{{.Lang}}"><body style="margin:0;background:#f4f4f3;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4e4e2;border-radius:10px">
+<tr><td style="padding:28px 28px 8px;font-size:13px;color:#6b6b6b">{{.App}}</td></tr>
+<tr><td style="padding:0 28px;font-size:20px;font-weight:bold">{{.Title}}</td></tr>
+<tr><td style="padding:12px 28px 4px;font-size:15px;line-height:1.55"><p style="margin:0 0 8px">{{.Hello}}</p><p style="margin:0">{{.Intro}}</p></td></tr>
+{{range .Sections}}<tr><td style="padding:16px 28px 0">
+<div style="font-size:13px;font-weight:bold;color:#3b3b3b;border-bottom:1px solid #e4e4e2;padding-bottom:6px;margin-bottom:6px">{{.Heading}}</div>
+{{range .Items}}<div style="font-size:14px;line-height:1.45;padding:4px 0"><a href="{{.URL}}" style="color:#1a1a1a">{{.Text}}</a>{{if .Note}}<br><span style="font-size:12px;color:#6b6b6b">{{.Note}}</span>{{end}}</div>
+{{end}}{{if .MoreText}}<div style="font-size:12px;color:#6b6b6b;padding:4px 0">{{.MoreText}}</div>{{end}}
+</td></tr>{{end}}
+<tr><td style="padding:20px 28px 8px"><a href="{{.URL}}" style="display:inline-block;background:#1a1a1a;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:7px;font-size:15px">{{.Button}}</a></td></tr>
+<tr><td style="padding:12px 28px 28px;font-size:12px;line-height:1.5;color:#6b6b6b">{{.Footer}}</td></tr>
+</table></td></tr></table></body></html>`))
+
+type digestSectionView struct {
+	Heading  string
+	Items    []DigestLine
+	MoreText string
+}
+
+// Digest: email ringkasan harian (internal) atau mingguan (Admin Klien). Bagian kosong sudah dibuang pemanggil.
+func Digest(lang, to, name string, weekly bool, sections []DigestSection, url string) Message {
+	lang, t := textsFor(lang)
+	subject, intro := fmt.Sprintf(t.dailySubject, AppName), t.dailyIntro
+	if weekly {
+		subject, intro = fmt.Sprintf(t.weeklySubject, AppName), t.weeklyIntro
+	}
+	v := struct {
+		Lang, App, Title, Hello, Intro, Button, URL, Footer string
+		Sections                                            []digestSectionView
+	}{Lang: lang, App: AppName, Title: subject, Hello: fmt.Sprintf(t.hello, name), Intro: intro,
+		Button: t.digestOpen, URL: url, Footer: t.digestFooterNote}
+	var plain strings.Builder
+	plain.WriteString(subject + "\n\n" + v.Hello + "\n\n" + intro + "\n")
+	for _, s := range sections {
+		sv := digestSectionView{Heading: s.Heading, Items: s.Items}
+		if s.More > 0 {
+			sv.MoreText = fmt.Sprintf(t.digestMore, s.More)
+		}
+		v.Sections = append(v.Sections, sv)
+		plain.WriteString("\n" + s.Heading + "\n")
+		for _, it := range s.Items {
+			plain.WriteString("- " + it.Text)
+			if it.Note != "" {
+				plain.WriteString(" (" + it.Note + ")")
+			}
+			plain.WriteString("\n  " + it.URL + "\n")
+		}
+		if sv.MoreText != "" {
+			plain.WriteString("  " + sv.MoreText + "\n")
+		}
+	}
+	plain.WriteString("\n" + t.digestOpen + ":\n" + url + "\n\n" + t.digestFooterNote + "\n")
+	var b bytes.Buffer
+	_ = digestLayout.Execute(&b, v)
+	return Message{To: to, Subject: subject, Text: plain.String(), HTML: b.String()}
 }

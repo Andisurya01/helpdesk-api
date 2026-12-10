@@ -40,6 +40,7 @@ func Default() []Task {
 		{"sla", SLAChecks},
 		{"need_info_reminders", NeedInfoReminders},
 		{"auto_close", AutoClose},
+		{"digests", Digests},
 	}
 }
 

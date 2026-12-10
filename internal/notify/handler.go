@@ -28,6 +28,8 @@ func (h *Handler) Mount(app *fiber.App) {
 	g.Get("/stream", h.stream)
 	app.Get("/me/notification-preferences", h.RequireSession, h.preferences)
 	app.Put("/me/notification-preferences", h.RequireSession, h.setPreferences)
+	app.Get("/me/digest", h.RequireSession, h.digest)
+	app.Put("/me/digest", h.RequireSession, h.setDigest)
 }
 
 func (h *Handler) viewer(c *fiber.Ctx) Viewer {
@@ -102,6 +104,37 @@ func (h *Handler) setPreferences(c *fiber.Ctx) error {
 		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// digest: pengaturan ringkasan email (harian internal / mingguan Admin Klien).
+func (h *Handler) digest(c *fiber.Ctx) error {
+	d, err := h.Store.DigestSetting(c.UserContext(), h.viewer(c))
+	if err != nil {
+		return err
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.JSON(d)
+}
+
+func (h *Handler) setDigest(c *fiber.Ctx) error {
+	var in DigestInput
+	if err := c.BodyParser(&in); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Format data tidak dikenali")
+	}
+	v := h.viewer(c)
+	switch err := h.Store.SetDigest(c.UserContext(), v, in); {
+	case errors.Is(err, ErrDigestUnavailable):
+		return fiber.NewError(fiber.StatusForbidden, err.Error())
+	case errors.Is(err, ErrDigestHour):
+		return fiber.NewError(fiber.StatusUnprocessableEntity, err.Error())
+	case err != nil:
+		return err
+	}
+	d, err := h.Store.DigestSetting(c.UserContext(), v)
+	if err != nil {
+		return err
+	}
+	return c.JSON(d)
 }
 
 // stream: Server-Sent Events. Browser menerima "notification" setiap ada notifikasi baru, lalu

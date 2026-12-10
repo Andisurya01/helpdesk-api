@@ -130,6 +130,7 @@ func run() error {
 	handlers := auth.EmailJobs(mailer, cfg.WebOrigin)
 	handlers[notify.JobEmail] = notify.EmailJob(pool, mailer, cfg.WebOrigin)
 	handlers[notify.JobNotice] = notify.NoticeJob(pool, mailer, cfg.WebOrigin)
+	handlers[notify.JobDigest] = notify.DigestJob(pool, mailer, cfg.WebOrigin)
 	handlers[notify.JobPush] = notify.PushJob(pool, vapid)
 	handlers[notify.JobTelegram] = notify.TelegramJob(pool, bot, cfg.WebOrigin)
 	worker := &jobs.Worker{DB: pool, Log: log, Handlers: handlers,

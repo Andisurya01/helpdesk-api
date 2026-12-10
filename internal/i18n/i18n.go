@@ -81,10 +81,12 @@ var en = map[string]string{
 	"Halaman ini khusus Super Admin":                    "This page is for Super Admins only",
 	"Halaman ini khusus Admin Klien":                    "This page is for Client Admins only",
 	// profil
-	"Nama 2–100 karakter":                 "Name must be 2–100 characters",
-	"Pilih Bahasa Indonesia atau English": "Choose Bahasa Indonesia or English",
-	"Zona waktu tidak dikenal":            "Unknown time zone",
-	"jenis notifikasi tidak dikenal":      "Unknown notification type",
+	"Nama 2–100 karakter":                            "Name must be 2–100 characters",
+	"Pilih Bahasa Indonesia atau English":            "Choose Bahasa Indonesia or English",
+	"Zona waktu tidak dikenal":                       "Unknown time zone",
+	"jenis notifikasi tidak dikenal":                 "Unknown notification type",
+	"Ringkasan email tidak tersedia untuk akun Anda": "Email summaries aren't available for your account",
+	"Jam kirim harus antara 0 dan 23":                "The send hour must be between 0 and 23",
 	// tiket
 	"Tiket tidak ditemukan":                                                                "Ticket not found",
 	"File lampiran tidak ditemukan":                                                        "Attachment not found",
