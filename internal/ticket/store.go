@@ -503,7 +503,7 @@ func (s PgStore) Get(ctx context.Context, a Actor, ticketNo string) (*Detail, er
 	rows, err := s.DB.Query(ctx, `
 		SELECT m.id, m.kind, m.visibility, m.body, m.created_at, m.author_id, u.name, u.user_type
 		FROM ticket_messages m LEFT JOIN users u ON u.id = m.author_id
-		WHERE m.ticket_id = $1 AND m.deleted_at IS NULL AND ($2 OR m.visibility = 'public')
+		WHERE m.ticket_id = $1 AND m.deleted_at IS NULL AND ($2 OR (m.visibility = 'public' AND m.kind <> 'git'))
 		ORDER BY m.created_at, m.id`, id, a.Internal)
 	if err != nil {
 		return nil, err
@@ -513,6 +513,9 @@ func (s PgStore) Get(ctx context.Context, a Actor, ticketNo string) (*Detail, er
 		var authorID, name, userType *string
 		err := r.Scan(&m.ID, &m.Kind, &m.Visibility, &m.Body, &m.CreatedAt, &authorID, &name, &userType)
 		m.Author = person(a, authorID, name, userType, nil)
+		if m.Kind == "git" {
+			parseGitMessage(&m)
+		}
 		return m, err
 	})
 	if err != nil {
@@ -539,6 +542,9 @@ func (s PgStore) Get(ctx context.Context, a Actor, ticketNo string) (*Detail, er
 
 	if a.Internal {
 		if err := loadMentions(ctx, s.DB, id, d.Messages); err != nil {
+			return nil, err
+		}
+		if d.GitRefs, err = loadGitRefs(ctx, s.DB, id); err != nil {
 			return nil, err
 		}
 	}

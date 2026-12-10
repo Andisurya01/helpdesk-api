@@ -55,8 +55,11 @@ func New(d Deps) *fiber.App {
 	app.Use(requestid.New())
 	app.Use(requestLogger(d.Log))
 	app.Use(cors.New(cors.Config{
-		// Widget publik (/widget/v1) punya CORS sendiri per kunci (allowed_origins).
-		Next:             func(c *fiber.Ctx) bool { return strings.HasPrefix(c.Path(), "/widget/") },
+		// Widget publik (/widget/v1) punya CORS sendiri per kunci (allowed_origins); webhook (/webhooks/) dipanggil
+		// server ke server (GitHub), bukan browser, jadi tidak butuh CORS.
+		Next: func(c *fiber.Ctx) bool {
+			return strings.HasPrefix(c.Path(), "/widget/") || strings.HasPrefix(c.Path(), "/webhooks/")
+		},
 		AllowOrigins:     d.WebOrigin,
 		AllowCredentials: true,
 		AllowHeaders:     "Content-Type, X-Request-ID",

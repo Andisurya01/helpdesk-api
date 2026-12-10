@@ -81,6 +81,13 @@ func TestCORSGlobalMelewatiWidget(t *testing.T) {
 	if resp.Header.Get("Access-Control-Allow-Origin") != "" || resp.Header.Get("Access-Control-Allow-Credentials") != "" {
 		t.Fatalf("CORS global ikut menjawab /widget: %v", resp.Header)
 	}
+	// Webhook GitHub dipanggil server ke server: CORS global juga tidak menjawabnya.
+	req = httptest.NewRequest("OPTIONS", "/webhooks/github", nil)
+	req.Header.Set("Origin", "http://localhost:3005")
+	req.Header.Set("Access-Control-Request-Method", "POST")
+	if resp, _ = app.Test(req); resp.Header.Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("CORS global ikut menjawab /webhooks: %v", resp.Header)
+	}
 	req = httptest.NewRequest("OPTIONS", "/tickets", nil)
 	req.Header.Set("Origin", "http://localhost:3005")
 	req.Header.Set("Access-Control-Request-Method", "GET")

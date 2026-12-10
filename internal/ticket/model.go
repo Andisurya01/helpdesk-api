@@ -186,6 +186,8 @@ type Message struct {
 	Attachments []Attachment `json:"attachments"`
 	// Mentions: hanya diisi untuk catatan internal.
 	Mentions []MentionRef `json:"mentions,omitempty"`
+	// Git: rincian commit/PR untuk pesan kind 'git' (internal saja).
+	Git *GitInfo `json:"git,omitempty"`
 }
 
 type Event struct {
@@ -257,6 +259,8 @@ type Detail struct {
 	MergedFrom []TicketRef `json:"mergedFrom"`
 	// Release: rilis tiket; klien hanya menerimanya setelah terpasang di production PT-nya.
 	Release *ReleaseRef `json:"release,omitempty"`
+	// GitRefs: commit/PR GitHub yang menyebut tiket ini (Fase 4; internal saja, klien tidak pernah menerimanya).
+	GitRefs []GitRef `json:"gitRefs,omitempty"`
 }
 
 var ErrNotFound = errors.New("tiket tidak ditemukan")

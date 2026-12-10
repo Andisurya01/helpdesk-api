@@ -54,6 +54,7 @@ func (h *Handler) Mount(app *fiber.App) {
 	h.mountBoard(app)
 	h.mountWidgetKeys(app)
 	h.mountWidget(app)
+	h.mountGitHub(app)
 
 	app.Get("/announcements/active", h.RequireSession, h.activeAnnouncements)
 	app.Get("/labels", h.RequireSession, h.labels)

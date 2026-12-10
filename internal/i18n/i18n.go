@@ -283,6 +283,13 @@ var en = map[string]string{
 	"Pilih PT tempat rilis dipasang":                                            "Choose the company where the release is deployed",
 	"Rilis ini sudah terpasang di PT tersebut":                                  "This release is already deployed to that company",
 	"Bulan tidak valid":                                                         "Invalid month",
+	// Fase 4: integrasi GitHub.
+	"Integrasi GitHub belum diatur":                                       "The GitHub integration isn't set up",
+	"Isi webhook terlalu besar":                                           "The webhook payload is too large",
+	"Tanda tangan webhook tidak valid":                                    "Invalid webhook signature",
+	"Isi webhook tidak dikenali":                                          "Unrecognized webhook payload",
+	"Rahasia webhook belum bisa dibuat karena ENCRYPTION_KEY belum diisi": "The webhook secret can't be created because ENCRYPTION_KEY is not set",
+	"Rahasia webhook belum dibuat":                                        "No webhook secret has been created yet",
 }
 
 // Teks dengan isian (nama file, angka, kode).
