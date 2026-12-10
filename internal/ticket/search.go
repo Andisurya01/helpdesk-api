@@ -18,6 +18,7 @@ type SearchResult struct {
 	Tickets  []SearchTicket  `json:"tickets"`
 	Products []SearchProduct `json:"products"`
 	Orgs     []ProductOrgID  `json:"orgs"`
+	Articles []SearchArticle `json:"articles"`
 }
 
 type SearchTicket struct {

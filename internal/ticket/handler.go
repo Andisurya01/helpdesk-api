@@ -55,6 +55,7 @@ func (h *Handler) Mount(app *fiber.App) {
 	h.mountWidgetKeys(app)
 	h.mountWidget(app)
 	h.mountGitHub(app)
+	h.mountKB(app)
 
 	app.Get("/announcements/active", h.RequireSession, h.activeAnnouncements)
 	app.Get("/labels", h.RequireSession, h.labels)
@@ -150,9 +151,17 @@ func (h *Handler) internalDashboard(c *fiber.Ctx) error {
 }
 
 func (h *Handler) search(c *fiber.Ctx) error {
-	res, err := h.Store.Search(c.UserContext(), h.actor(c), c.Query("q"))
+	a := h.actor(c)
+	res, err := h.Store.Search(c.UserContext(), a, c.Query("q"))
 	if err != nil {
 		return h.fail(c, err)
+	}
+	// Artikel knowledge base ikut dicari (penyaring visibilitas sama dengan /kb).
+	res.Articles = []SearchArticle{}
+	if h.Ext.DB != nil {
+		if res.Articles, err = h.Ext.SearchKB(c.UserContext(), a, i18n.FromCtx(c), c.Query("q")); err != nil {
+			return h.fail(c, err)
+		}
 	}
 	return noStore(c).JSON(res)
 }

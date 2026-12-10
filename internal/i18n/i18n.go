@@ -290,6 +290,19 @@ var en = map[string]string{
 	"Isi webhook tidak dikenali":                                          "Unrecognized webhook payload",
 	"Rahasia webhook belum bisa dibuat karena ENCRYPTION_KEY belum diisi": "The webhook secret can't be created because ENCRYPTION_KEY is not set",
 	"Rahasia webhook belum dibuat":                                        "No webhook secret has been created yet",
+	// Fase 4: knowledge base.
+	"Slug hanya boleh huruf kecil, angka, dan tanda hubung (maks 100 karakter)": "The slug may only contain lowercase letters, numbers, and hyphens (max 100 characters)",
+	"Isi artikel terlalu panjang":                                 "The article body is too long",
+	"Visibilitas tidak dikenal":                                   "Unknown visibility",
+	"Bahasa tidak dikenal":                                        "Unknown language",
+	"Artikel umum (tanpa produk) hanya bisa dikelola Super Admin": "General articles (without a product) can only be managed by a Super Admin",
+	"Artikel sumber sudah punya terjemahan":                       "The source article already has a translation",
+	"Slug ini sudah dipakai artikel lain dalam bahasa yang sama":  "This slug is already used by another article in the same language",
+	"Artikel sumber terjemahan tidak ditemukan":                   "The source article for this translation was not found",
+	"Bahasa harus berbeda dari pasangan terjemahannya":            "The language must differ from its translation pair",
+	"Isi artikel sebelum diterbitkan":                             "Fill in the article body before publishing",
+	"Hanya tiket Selesai yang bisa dijadikan artikel":             "Only resolved tickets can be turned into an article",
+	"Artikel tidak ditemukan":                                     "Article not found",
 }
 
 // Teks dengan isian (nama file, angka, kode).

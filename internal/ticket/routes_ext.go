@@ -21,4 +21,6 @@ func (h *Handler) mountExt(g fiber.Router) {
 	g.Post("/:no/merge", h.merge)
 	g.Put("/:no/release", h.ticketRelease)
 	g.Get("/:no/releases", h.ticketReleaseOptions)
+	// Fase 4: "Jadikan artikel" dari tiket Selesai.
+	g.Post("/:no/kb-article", h.kbFromTicket)
 }

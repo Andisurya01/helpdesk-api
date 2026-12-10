@@ -11,6 +11,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
+
+	"helpdesk-api/internal/i18n"
 )
 
 type SimilarTicket struct {
@@ -156,11 +158,17 @@ func nullUUID(s string) *string {
 // ---------- handler ----------
 
 func (h *Handler) similar(c *fiber.Ctx) error {
-	res, err := h.Ext.Similar(c.UserContext(), h.actor(c), c.Query("clientProductId"), c.Query("q"))
+	a := h.actor(c)
+	res, err := h.Ext.Similar(c.UserContext(), a, c.Query("clientProductId"), c.Query("q"))
 	if err != nil {
 		return h.fail(c, err)
 	}
-	return noStore(c).JSON(fiber.Map{"items": res})
+	// Saran artikel bantuan (≤3) untuk judul yang sama, dengan penyaring pembaca yang sama dengan /bantuan.
+	articles, err := h.Ext.SuggestKB(c.UserContext(), a, i18n.FromCtx(c), c.Query("clientProductId"), c.Query("q"))
+	if err != nil {
+		return h.fail(c, err)
+	}
+	return noStore(c).JSON(fiber.Map{"items": res, "articles": articles})
 }
 
 func (h *Handler) markAffected(c *fiber.Ctx) error {
