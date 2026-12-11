@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -42,6 +43,8 @@ func (h *Handler) Mount(app *fiber.App) {
 	app.Use(h.originGuard)
 
 	g := app.Group("/auth", limiter.New(limiter.Config{
+		// /auth/me dipanggil server Next di setiap halaman untuk semua pengguna, dari satu IP: bukan percobaan login.
+		Next:       func(c *fiber.Ctx) bool { return c.Path() == "/auth/me" },
 		Max:        30,
 		Expiration: time.Minute,
 		LimitReached: func(c *fiber.Ctx) error {
@@ -292,11 +295,21 @@ func (h *Handler) logout(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+// IsPublicEndpoint: rute yang tidak memakai cookie sesi dan memeriksa izinnya sendiri, jadi tidak terikat WEB_ORIGIN:
+// widget (/widget/, dipanggil dari situs klien: kunci + allowed_origins) dan webhook (/webhooks/, server ke server:
+// tanda tangan). CORS global dan originGuard sama-sama melewatinya.
+func IsPublicEndpoint(path string) bool {
+	return strings.HasPrefix(path, "/widget/") || strings.HasPrefix(path, "/webhooks/")
+}
+
 // originGuard: request yang mengubah data (POST/PUT/PATCH/DELETE) harus datang dari aplikasi web kita.
 // Bersama cookie SameSite=Lax, ini menutup CSRF.
 func (h *Handler) originGuard(c *fiber.Ctx) error {
 	switch c.Method() {
 	case fiber.MethodGet, fiber.MethodHead, fiber.MethodOptions:
+		return c.Next()
+	}
+	if IsPublicEndpoint(c.Path()) {
 		return c.Next()
 	}
 	if c.Get(fiber.HeaderOrigin) != h.WebOrigin {

@@ -5,13 +5,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
+	"helpdesk-api/internal/auth"
 	"helpdesk-api/internal/i18n"
 )
 
@@ -58,7 +58,7 @@ func New(d Deps) *fiber.App {
 		// Widget publik (/widget/v1) punya CORS sendiri per kunci (allowed_origins); webhook (/webhooks/) dipanggil
 		// server ke server (GitHub), bukan browser, jadi tidak butuh CORS.
 		Next: func(c *fiber.Ctx) bool {
-			return strings.HasPrefix(c.Path(), "/widget/") || strings.HasPrefix(c.Path(), "/webhooks/")
+			return auth.IsPublicEndpoint(c.Path())
 		},
 		AllowOrigins:     d.WebOrigin,
 		AllowCredentials: true,
