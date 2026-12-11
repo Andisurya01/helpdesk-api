@@ -15,6 +15,7 @@ import (
 
 type PortalStore interface {
 	OrgUsers(ctx context.Context, orgID string) (*OrgUsersView, error)
+	OrgContracts(ctx context.Context, orgID string) (*OrgContractsView, error)
 	CreateUser(ctx context.Context, actorID, orgID string, in UserInput) error
 	UpdateOrgUser(ctx context.Context, actorID, orgID, id string, in UserInput) error
 	ResendInvite(ctx context.Context, actorID, onlyOrg, userType, id string) error
@@ -85,6 +86,7 @@ func (h *PortalHandler) Mount(app *fiber.App) {
 	g.Post("/users", h.create)
 	g.Put("/users/:id", h.update)
 	g.Post("/users/:id/invite", h.resendInvite)
+	g.Get("/contracts", h.contracts)
 }
 
 func (h *PortalHandler) requireClientAdmin(c *fiber.Ctx) error {

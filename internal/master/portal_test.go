@@ -88,14 +88,16 @@ func TestPortalHanyaAdminKlien(t *testing.T) {
 		{"anggota", &auth.SessionUser{UserID: "2", UserType: auth.UserClient, ClientRole: str("member"), OrgID: &org}, 403},
 		{"super admin", &auth.SessionUser{UserID: "3", UserType: auth.UserInternal, InternalRole: str("super_admin")}, 403},
 	}
-	for _, c := range cases {
-		st := &stubPortal{}
-		app := fiberApp()
-		h := &PortalHandler{Store: st, RequireSession: passThrough, Session: func(*fiber.Ctx) *auth.SessionUser { return c.user }}
-		h.Mount(app)
-		resp, _ := app.Test(httptest.NewRequest("GET", "/org/users", nil), -1)
-		if resp.StatusCode != c.want || (st.org == org) != (c.want == 200) {
-			t.Errorf("%s: status %d, org %q", c.name, resp.StatusCode, st.org)
+	for _, path := range []string{"/org/users", "/org/contracts"} {
+		for _, c := range cases {
+			st := &stubPortal{}
+			app := fiberApp()
+			h := &PortalHandler{Store: st, RequireSession: passThrough, Session: func(*fiber.Ctx) *auth.SessionUser { return c.user }}
+			h.Mount(app)
+			resp, _ := app.Test(httptest.NewRequest("GET", path, nil), -1)
+			if resp.StatusCode != c.want || (st.org == org) != (c.want == 200) {
+				t.Errorf("%s %s: status %d, org %q", path, c.name, resp.StatusCode, st.org)
+			}
 		}
 	}
 }
@@ -108,6 +110,11 @@ type stubPortal struct {
 func (s *stubPortal) OrgUsers(_ context.Context, orgID string) (*OrgUsersView, error) {
 	s.org = orgID
 	return &OrgUsersView{}, nil
+}
+
+func (s *stubPortal) OrgContracts(_ context.Context, orgID string) (*OrgContractsView, error) {
+	s.org = orgID
+	return &OrgContractsView{}, nil
 }
 
 func passThrough(c *fiber.Ctx) error { return c.Next() }
