@@ -158,6 +158,38 @@ func TestLaporanBulanan(t *testing.T) {
 		t.Fatalf("isolasi PT B: %+v %v", r, err)
 	}
 
+	// Kolom SLA: tiket yang masih berjalan bukan "Terpenuhi"; baru dinilai saat Selesai atau begitu lewat tenggat.
+	cal := one(t, tx, `INSERT INTO business_calendars (name) VALUES ('Kalender laporan') RETURNING id`)
+	pol := one(t, tx, `INSERT INTO sla_policies (name, calendar_id) VALUES ('SLA laporan', $1) RETURNING id`, cal)
+	for _, no := range []string{t1, t2, t3} {
+		mustExec(t, tx, `INSERT INTO ticket_sla (ticket_id, sla_policy_id, first_response_due_at, resolution_due_at)
+			SELECT id, $2, now() + interval '1 hour', now() + interval '1 day' FROM tickets WHERE ticket_no = $1`, no, pol)
+	}
+	mustExec(t, tx, `UPDATE ticket_sla SET resolution_breached = true WHERE ticket_id = (SELECT id FROM tickets WHERE ticket_no = $1)`, t3)
+	slaOf := func() string {
+		t.Helper()
+		r, err := st.MonthlyReport(ctx, s.adminA, ReportFilter{Month: "2025-03"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ""
+		for _, tk := range r.Tickets { // urut: t3, t1, t2
+			if tk.SLA == nil {
+				out += "- "
+			} else {
+				out += *tk.SLA + " "
+			}
+		}
+		return out
+	}
+	if got := slaOf(); got != "breached met running " {
+		t.Fatalf("kolom SLA: %q", got)
+	}
+	r, _ = st.MonthlyReport(ctx, s.adminA, ReportFilter{Month: "2025-03"})
+	if b, err := ReportCSV(r, "id"); err != nil || !strings.Contains(string(b), ",Terlewat,") || !strings.Contains(string(b), ",Terpenuhi,") || !strings.Contains(string(b), ",Berjalan,") {
+		t.Fatalf("SLA di CSV: %v\n%s", err, b)
+	}
+
 	// Anggota dan Pemantau tidak mendapat laporan; bulan harus valid.
 	for _, a := range []Actor{s.memberA, s.viewerA} {
 		if _, err := st.MonthlyReport(ctx, a, ReportFilter{}); !errors.Is(err, ErrForbidden) {

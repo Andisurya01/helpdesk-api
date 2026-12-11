@@ -97,10 +97,10 @@ type ReportTicket struct {
 	CreatedAt       time.Time  `json:"createdAt"`
 	FirstResponseAt *time.Time `json:"firstResponseAt"`
 	ResolvedAt      *time.Time `json:"resolvedAt"`
-	// SLABreached: nil = tiket tanpa SLA.
-	SLABreached *bool   `json:"slaBreached"`
-	Rating      *string `json:"rating"`
-	Version     *string `json:"version"`
+	// SLA: met | breached | running (belum selesai dan belum lewat tenggat); nil = tanpa SLA atau dibatalkan.
+	SLA     *string `json:"sla"`
+	Rating  *string `json:"rating"`
+	Version *string `json:"version"`
 	// Hanya internal.
 	Assignee    *string `json:"assignee,omitempty"`
 	TimeMinutes *int    `json:"timeMinutes,omitempty"`
@@ -340,7 +340,10 @@ func (s PgStore) MonthlyReport(ctx context.Context, a Actor, f ReportFilter) (*M
 	// Riwayat tiket bulan ini: masuk atau selesai bulan ini, atau masih terbuka.
 	rows, err = s.DB.Query(ctx, `
 		SELECT t.ticket_no, t.title, p.name, t.type, t.priority, t.status, t.created_at, fr.first, t.resolved_at,
-			CASE WHEN sla.ticket_id IS NULL THEN NULL ELSE sla.first_response_breached OR sla.resolution_breached END,
+			CASE WHEN sla.ticket_id IS NULL THEN NULL
+			     WHEN sla.first_response_breached OR sla.resolution_breached THEN 'breached'
+			     WHEN t.status = 'resolved' THEN 'met'
+			     WHEN t.status <> 'cancelled' THEN 'running' END,
 			rt.value,
 			CASE WHEN t.deployed_at IS NOT NULL THEN rl.version END,
 			CASE WHEN @internal THEN u.name END,
@@ -400,8 +403,8 @@ var reportCSVInternal = map[string][]string{
 }
 
 var reportWords = map[string]map[string]string{
-	i18n.ID: {"met": "Terpenuhi", "breached": "Terlewat", "up": "Puas", "down": "Tidak puas"},
-	i18n.EN: {"met": "Met", "breached": "Breached", "up": "Satisfied", "down": "Not satisfied"},
+	i18n.ID: {"met": "Terpenuhi", "breached": "Terlewat", "running": "Berjalan", "up": "Puas", "down": "Tidak puas"},
+	i18n.EN: {"met": "Met", "breached": "Breached", "running": "In progress", "up": "Satisfied", "down": "Not satisfied"},
 }
 
 // ReportCSV menulis riwayat tiket laporan sebagai CSV UTF-8 dengan BOM (supaya Excel membaca huruf dengan benar).
@@ -436,11 +439,8 @@ func ReportCSV(r *MonthlyReport, lang string) ([]byte, error) {
 	words := reportWords[lang]
 	for _, t := range r.Tickets {
 		sla := ""
-		if t.SLABreached != nil {
-			sla = words["met"]
-			if *t.SLABreached {
-				sla = words["breached"]
-			}
+		if t.SLA != nil {
+			sla = words[*t.SLA]
 		}
 		rating := ""
 		if t.Rating != nil {
